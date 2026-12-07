@@ -1,0 +1,24 @@
+# Sun City - Developer Feedback — Supabase Configuration
+project_id = "sun-city-developer-feedback"
+
+[api]
+enabled = true
+schemas = ["public", "storage"]
+max_rows = 1000
+
+[auth]
+enabled = true
+# Private internal system: public sign-ups MUST remain disabled
+enable_signup = false
+minimum_password_length = 10
+
+[auth.email]
+enable_signup = false
+enable_confirmations = false
+
+[storage]
+enabled = true
+file_size_limit = "50MiB"
+
+[realtime]
+enabled = true
