@@ -19,7 +19,7 @@ export async function GET() {
     let ideasQuery = admin
       .from("ideas")
       .select(
-        "id, idea_number, title, description_text, priority, status, message_count, last_message_at, created_at, updated_at, created_by, category:categories(id, slug, name, color, icon), author:users!ideas_created_by_fkey(id, username, display_name, avatar_url, deleted_at, roles(slug))",
+        "id, idea_number, title, priority, status, message_count, last_message_at, created_at, updated_at, created_by, category:categories(id, slug, name, color, icon), author:users!ideas_created_by_fkey(id, username, display_name, avatar_url, deleted_at, roles(slug))",
       )
       .is("deleted_at", null)
       .order("created_at", { ascending: false });
@@ -28,47 +28,46 @@ export async function GET() {
       ideasQuery = ideasQuery.eq("created_by", user.id);
     }
 
-    const { data: allIdeas, error: ideasErr } = await ideasQuery;
-    if (ideasErr) {
-      throw new AppError("DASHBOARD_IDEAS_ERROR", ideasErr.message, 500);
+    // Fire all 4 dashboard queries in ONE parallel batch (cuts 1 full network round-trip)
+    const [ideasRes, messagesRes, receiptsRes, statusHistoryRes] =
+      await Promise.all([
+        ideasQuery,
+        admin
+          .from("messages")
+          .select(
+            "id, idea_id, sender_id, content, created_at, sender:users!messages_sender_id_fkey(id, username, display_name, avatar_url, deleted_at, roles(slug))",
+          )
+          .is("deleted_at", null)
+          .order("created_at", { ascending: false })
+          .limit(120),
+        admin
+          .from("read_receipts")
+          .select("idea_id, last_read_at")
+          .eq("user_id", user.id),
+        admin
+          .from("idea_status_history")
+          .select(
+            "id, idea_id, from_status, to_status, note, created_at, actor:users!idea_status_history_changed_by_fkey(id, username, display_name, avatar_url, deleted_at, roles(slug))",
+          )
+          .order("created_at", { ascending: false })
+          .limit(16),
+      ]);
+
+    if (ideasRes.error) {
+      throw new AppError("DASHBOARD_IDEAS_ERROR", ideasRes.error.message, 500);
     }
 
-    const ideasList = allIdeas ?? [];
-    const ideaIds = ideasList.map((i) => i.id);
-
-    const [messagesRes, receiptsRes, statusHistoryRes] = await Promise.all([
-      ideaIds.length > 0
-        ? admin
-            .from("messages")
-            .select(
-              "id, idea_id, sender_id, content, created_at, sender:users!messages_sender_id_fkey(id, username, display_name, avatar_url, deleted_at, roles(slug))",
-            )
-            .in("idea_id", ideaIds)
-            .is("deleted_at", null)
-            .order("created_at", { ascending: false })
-            .limit(300)
-        : Promise.resolve({ data: [] }),
-      ideaIds.length > 0
-        ? admin
-            .from("read_receipts")
-            .select("idea_id, last_read_at")
-            .eq("user_id", user.id)
-            .in("idea_id", ideaIds)
-        : Promise.resolve({ data: [] }),
-      ideaIds.length > 0
-        ? admin
-            .from("idea_status_history")
-            .select(
-              "id, idea_id, from_status, to_status, note, created_at, actor:users!idea_status_history_changed_by_fkey(id, username, display_name, avatar_url, deleted_at, roles(slug))",
-            )
-            .in("idea_id", ideaIds)
-            .order("created_at", { ascending: false })
-            .limit(12)
-        : Promise.resolve({ data: [] }),
-    ]);
-
-    const messagesList = messagesRes.data ?? [];
-    const receiptsList = receiptsRes.data ?? [];
+    const ideasList = ideasRes.data ?? [];
+    const ideaIdSet = new Set(ideasList.map((i) => i.id));
+    const messagesList = (messagesRes.data ?? []).filter((m) =>
+      ideaIdSet.has(m.idea_id),
+    );
+    const receiptsList = (receiptsRes.data ?? []).filter((r) =>
+      ideaIdSet.has(r.idea_id),
+    );
+    const filteredHistory = (statusHistoryRes.data ?? []).filter((h) =>
+      ideaIdSet.has(h.idea_id),
+    );
     const stats = computeDashboardStats(
       ideasList.map((i) => ({ id: i.id, status: i.status as IdeaStatus })),
       messagesList.map((m) => ({
@@ -171,7 +170,7 @@ export async function GET() {
         };
       });
 
-    const activityTimeline = (statusHistoryRes.data ?? []).map((entry) => {
+    const activityTimeline = filteredHistory.slice(0, 10).map((entry) => {
       const idea = ideaLookup.get(entry.idea_id);
       const actorRaw = Array.isArray(entry.actor)
         ? entry.actor[0]

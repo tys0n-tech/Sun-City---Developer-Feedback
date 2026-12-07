@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { getNavigationItems, type NavItem } from "@/lib/navigation";
+import { prefetchRouteData } from "@/lib/prefetch";
 import { useApp } from "@/components/providers/app-providers";
 import { UserAvatar } from "@/components/ui/avatar";
 import { RoleBadge } from "@/components/ui/badge";
@@ -58,6 +59,8 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         key={item.href}
         href={item.href}
         onClick={onNavigate}
+        onMouseEnter={() => prefetchRouteData(item.href, user.role)}
+        onFocus={() => prefetchRouteData(item.href, user.role)}
         className={cn(
           "group flex items-center justify-between rounded-[12px] px-3 py-2.5 text-[14px] font-medium transition-all duration-150",
           active

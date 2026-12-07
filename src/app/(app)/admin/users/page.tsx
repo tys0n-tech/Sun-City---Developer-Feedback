@@ -23,6 +23,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { formatDateTimeTh } from "@/lib/format";
+import { getClientCache, setClientCache } from "@/lib/client-cache";
 import type { RoleSlug } from "@/types/database";
 import type { UserProfile } from "@/types/domain";
 
@@ -30,8 +31,9 @@ export default function AdminUsersPage() {
   const { user: currentUser, onlineUserIds } = useApp();
   const { pushToast } = useToast();
 
-  const [users, setUsers] = useState<UserProfile[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cachedUsers = getClientCache<UserProfile[]>("admin:users:::");
+  const [users, setUsers] = useState<UserProfile[]>(cachedUsers ?? []);
+  const [loading, setLoading] = useState(!cachedUsers);
   const [q, setQ] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -73,7 +75,14 @@ export default function AdminUsersPage() {
   const [loadingLogs, setLoadingLogs] = useState(false);
 
   const loadUsers = useCallback(async () => {
-    setLoading(true);
+    const key = `admin:users:${q}:${roleFilter}:${statusFilter}`;
+    const hit = getClientCache<UserProfile[]>(key);
+    if (hit) {
+      setUsers(hit);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     try {
       const qs = new URLSearchParams();
       if (q) qs.set("q", q);
@@ -81,16 +90,25 @@ export default function AdminUsersPage() {
       if (statusFilter) qs.set("status", statusFilter);
       const res = await fetch(`/api/admin/users?${qs.toString()}`);
       const json = (await res.json()) as { data?: { users: UserProfile[] } };
-      if (json.data?.users) setUsers(json.data.users);
+      if (json.data?.users) {
+        setClientCache(key, json.data.users);
+        setUsers(json.data.users);
+      }
     } finally {
       setLoading(false);
     }
   }, [q, roleFilter, statusFilter]);
 
+  const firstLoadRef = React.useRef(true);
   useEffect(() => {
-    const t = setTimeout(() => void loadUsers(), 160);
+    if (firstLoadRef.current) {
+      firstLoadRef.current = false;
+      void loadUsers();
+      return;
+    }
+    const t = setTimeout(() => void loadUsers(), q ? 150 : 0);
     return () => clearTimeout(t);
-  }, [loadUsers]);
+  }, [loadUsers, q]);
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();

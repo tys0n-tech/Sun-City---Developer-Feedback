@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { usePresence } from "@/hooks/use-presence";
 import { useNotifications } from "@/hooks/use-notifications";
 import { useToast } from "@/components/ui/toast";
+import { warmCoreCaches } from "@/lib/prefetch";
 import {
   APP_BRAND_NAME,
   type PublicSystemSettings,
@@ -86,6 +87,12 @@ export function AppProviders({
       void refreshSession();
     }
   }, [initialUser, refreshSession]);
+
+  useEffect(() => {
+    if (user?.role) {
+      warmCoreCaches(user.role);
+    }
+  }, [user?.role]);
 
   const onlineUserIds = usePresence(user);
 

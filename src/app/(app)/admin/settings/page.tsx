@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
+import { getClientCache, setClientCache } from "@/lib/client-cache";
 import type {
   CategoryRow,
   GoogleDriveAuthMode,
@@ -32,9 +33,18 @@ function AdminSettingsContent() {
   const { setSettings: setGlobalSettings } = useApp();
   const { pushToast } = useToast();
 
-  const [settings, setSettings] = useState<PublicSystemSettings | null>(null);
-  const [categories, setCategories] = useState<CategoryRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cachedSettings =
+    getClientCache<{ settings?: PublicSystemSettings }>("admin:settings")
+      ?.settings ?? null;
+  const cachedCategories = getClientCache<CategoryRow[]>("categories:all");
+
+  const [settings, setSettings] = useState<PublicSystemSettings | null>(
+    cachedSettings,
+  );
+  const [categories, setCategories] = useState<CategoryRow[]>(
+    cachedCategories ?? [],
+  );
+  const [loading, setLoading] = useState(!cachedSettings);
   const [saving, setSaving] = useState(false);
 
   // Secret inputs (never prefilled from server; only submitted when user types new value)
@@ -57,7 +67,11 @@ function AdminSettingsContent() {
   const [deletingCat, setDeletingCat] = useState(false);
 
   const loadAll = useCallback(async () => {
-    setLoading(true);
+    const hasCached = Boolean(
+      getClientCache<{ settings?: PublicSystemSettings }>("admin:settings")
+        ?.settings,
+    );
+    if (!hasCached) setLoading(true);
     try {
       const [setRes, catRes] = await Promise.all([
         fetch("/api/admin/settings").then((r) => r.json()),
@@ -66,9 +80,11 @@ function AdminSettingsContent() {
       if (setRes.data?.settings) {
         setSettings(setRes.data.settings);
         setGlobalSettings(setRes.data.settings);
+        setClientCache("admin:settings", { settings: setRes.data.settings });
       }
       if (catRes.data?.categories) {
         setCategories(catRes.data.categories);
+        setClientCache("categories:all", catRes.data.categories);
       }
     } finally {
       setLoading(false);
@@ -132,6 +148,7 @@ function AdminSettingsContent() {
       }
       setSettings(json.data.settings);
       setGlobalSettings(json.data.settings);
+      setClientCache("admin:settings", { settings: json.data.settings });
       setOauthClientSecret("");
       setServiceAccountJson("");
       pushToast({ variant: "success", title: "บันทึกการตั้งค่าระบบเรียบร้อยแล้ว" });

@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { UserAvatar } from "@/components/ui/avatar";
 import { RoleBadge } from "@/components/ui/badge";
 import { formatDateTimeTh } from "@/lib/format";
+import { getClientCache, setClientCache } from "@/lib/client-cache";
 import type { UserStub } from "@/types/domain";
 
 interface ActivityLogDTO {
@@ -46,16 +47,33 @@ const ACTION_OPTIONS = [
 ];
 
 export default function AdminActivityLogsPage() {
-  const [logs, setLogs] = useState<ActivityLogDTO[]>([]);
-  const [loading, setLoading] = useState(true);
+  const initialCached = getClientCache<{
+    logs: ActivityLogDTO[];
+    pagination: { totalPages: number };
+  }>("admin:logs:::1");
+  const [logs, setLogs] = useState<ActivityLogDTO[]>(initialCached?.logs ?? []);
+  const [loading, setLoading] = useState(!initialCached);
   const [actionFilter, setActionFilter] = useState("");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
+  const [totalPages, setTotalPages] = useState(
+    initialCached?.pagination.totalPages ?? 1,
+  );
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const loadLogs = useCallback(async () => {
-    setLoading(true);
+    const key = `admin:logs:${actionFilter}:${q}:${page}`;
+    const hit = getClientCache<{
+      logs: ActivityLogDTO[];
+      pagination: { totalPages: number };
+    }>(key);
+    if (hit) {
+      setLogs(hit.logs);
+      setTotalPages(hit.pagination.totalPages);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     try {
       const qs = new URLSearchParams();
       if (actionFilter) qs.set("action", actionFilter);
@@ -70,6 +88,7 @@ export default function AdminActivityLogsPage() {
         };
       };
       if (json.data) {
+        setClientCache(key, json.data);
         setLogs(json.data.logs);
         setTotalPages(json.data.pagination.totalPages);
       }
@@ -78,10 +97,16 @@ export default function AdminActivityLogsPage() {
     }
   }, [actionFilter, page, q]);
 
+  const firstLoadRef = React.useRef(true);
   useEffect(() => {
-    const t = setTimeout(() => void loadLogs(), 180);
+    if (firstLoadRef.current) {
+      firstLoadRef.current = false;
+      void loadLogs();
+      return;
+    }
+    const t = setTimeout(() => void loadLogs(), q ? 150 : 0);
     return () => clearTimeout(t);
-  }, [loadLogs]);
+  }, [loadLogs, q]);
 
   return (
     <div className="space-y-6">

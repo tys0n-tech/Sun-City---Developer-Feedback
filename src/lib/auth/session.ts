@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -47,11 +48,20 @@ const profileCache = new Map<
   { profile: UserProfile; expiresAt: number }
 >();
 
+const verifiedTokenCache = new Map<
+  string,
+  { userId: string; expiresAt: number }
+>();
+
 export function invalidateUserProfileCache(userId?: string): void {
   if (userId) {
     profileCache.delete(userId);
+    for (const [hash, entry] of verifiedTokenCache.entries()) {
+      if (entry.userId === userId) verifiedTokenCache.delete(hash);
+    }
   } else {
     profileCache.clear();
+    verifiedTokenCache.clear();
   }
 }
 
@@ -60,14 +70,44 @@ export async function getOptionalSession(): Promise<{
   supabase: SupabaseClient;
 } | null> {
   const supabase = await createServerSupabaseClient();
+  let authUserId: string | null = null;
+
+  // Fast local session check + 15s verified-token cache avoids repeating ~200ms GoTrue HTTP round-trips
   const {
-    data: { user: authUser },
-    error,
-  } = await supabase.auth.getUser();
+    data: { session },
+  } = await supabase.auth.getSession();
 
-  if (error || !authUser) return null;
+  const accessToken = session?.access_token;
+  const tokenHash = accessToken
+    ? crypto.createHash("sha256").update(accessToken).digest("hex")
+    : null;
 
-  const cached = profileCache.get(authUser.id);
+  if (tokenHash) {
+    const cachedToken = verifiedTokenCache.get(tokenHash);
+    if (cachedToken && cachedToken.expiresAt > Date.now()) {
+      authUserId = cachedToken.userId;
+    }
+  }
+
+  if (!authUserId) {
+    const {
+      data: { user: authUser },
+      error,
+    } = await supabase.auth.getUser();
+
+    if (error || !authUser) return null;
+    authUserId = authUser.id;
+
+    if (tokenHash) {
+      if (verifiedTokenCache.size > 500) verifiedTokenCache.clear();
+      verifiedTokenCache.set(tokenHash, {
+        userId: authUserId,
+        expiresAt: Date.now() + 15_000,
+      });
+    }
+  }
+
+  const cached = profileCache.get(authUserId);
   if (cached && cached.expiresAt > Date.now()) {
     return { user: cached.profile, supabase };
   }
@@ -78,14 +118,14 @@ export async function getOptionalSession(): Promise<{
     .select(
       "id, email, username, display_name, avatar_url, is_active, must_change_password, suspended_at, last_seen_at, created_at, deleted_at, roles(slug)",
     )
-    .eq("id", authUser.id)
+    .eq("id", authUserId)
     .single();
 
   if (profileErr || !profileRow) return null;
   const user = mapUserProfile(profileRow as unknown as RawUserWithRole);
-  profileCache.set(authUser.id, {
+  profileCache.set(authUserId, {
     profile: user,
-    expiresAt: Date.now() + 5_000,
+    expiresAt: Date.now() + 10_000,
   });
   return { user, supabase };
 }
