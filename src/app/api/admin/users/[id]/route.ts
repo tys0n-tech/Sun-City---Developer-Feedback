@@ -129,7 +129,7 @@ export async function DELETE(
     const now = new Date().toISOString();
 
     // Soft-delete public.users to preserve all historical ideas/messages/logs
-    await admin
+    const { error: dbErr } = await admin
       .from("users")
       .update({
         is_active: false,
@@ -138,11 +138,27 @@ export async function DELETE(
       })
       .eq("id", id);
 
+    if (dbErr) {
+      throw new AppError(
+        "USER_DELETE_FAILED",
+        `ไม่สามารถลบบัญชีสมาชิกได้: ${dbErr.message}`,
+        500,
+      );
+    }
+
     // Ban & release original email in Supabase Auth so the email can be reused later
-    await admin.auth.admin.updateUserById(id, {
+    const { error: authErr } = await admin.auth.admin.updateUserById(id, {
       email: buildDeletedAuthEmail(id),
       ban_duration: "876000h",
     });
+
+    if (authErr) {
+      throw new AppError(
+        "USER_DELETE_AUTH_FAILED",
+        `ไม่สามารถปิดบัญชีในระบบ Auth ได้: ${authErr.message}`,
+        500,
+      );
+    }
 
     await logActivity({
       actorId: actor.id,

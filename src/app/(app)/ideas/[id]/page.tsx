@@ -346,7 +346,7 @@ export default function IdeaDetailPage() {
             <IdeaChatPanel
               ideaId={idea.id}
               directoryUsers={directoryUsers}
-              onIdeaUpdated={() => void loadIdea()}
+              onIdeaUpdated={loadIdea}
             />
           </div>
         </div>

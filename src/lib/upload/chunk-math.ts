@@ -80,3 +80,7 @@ export function parseContentRangeHeader(header: string): {
   }
   return { start, end, total };
 }
+
+export function isRetryableUploadStatus(httpStatus: number): boolean {
+  return httpStatus === 408 || httpStatus === 429 || httpStatus >= 500;
+}

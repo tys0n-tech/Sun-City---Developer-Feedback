@@ -211,7 +211,8 @@ function ProfilePageContent() {
         </form>
       </Card>
 
-      {/* Profile Information Card */}
+      {/* Profile Information Card (hidden while forced temporary password change is pending) */}
+      {!forcedPasswordChange && (
       <Card className="p-6 space-y-5">
         <div className="flex items-center gap-4 border-b border-[#F2F2F7] pb-4">
           <UserAvatar
@@ -286,13 +287,18 @@ function ProfilePageContent() {
             variant="secondary"
             loading={savingProfile}
             disabled={avatarUploads.some(
-              (u) => u.state === "uploading" || u.state === "initializing",
+              (u) =>
+                u.state === "uploading" ||
+                u.state === "initializing" ||
+                u.state === "verifying" ||
+                u.state === "paused",
             )}
           >
             <Save className="h-4 w-4" /> บันทึกข้อมูลโปรไฟล์
           </Button>
         </form>
       </Card>
+      )}
     </div>
   );
 }

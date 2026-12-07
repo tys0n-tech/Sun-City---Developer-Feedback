@@ -7,7 +7,7 @@ export function escapePostgrestSearch(rawTerm: string): string {
     .trim()
     .slice(0, 120)
     .replace(/,/g, " ")
-    .replace(/[()*]/g, "")
+    .replace(/[()*"']/g, "")
     .replace(/\\/g, "\\\\")
     .replace(/%/g, "\\%")
     .replace(/_/g, "\\_")

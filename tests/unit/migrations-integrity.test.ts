@@ -62,7 +62,8 @@ describe("Task 2: Supabase PostgreSQL migrations and RLS integrity", () => {
     expect(sql).toMatch(/SECURITY DEFINER/i);
     expect(sql).toMatch(/SET search_path = public/i);
     expect(sql).toMatch(/admins_can_view_all_ideas/i);
-    expect(sql).toMatch(/messages_delete_policy/i);
+    expect(sql).toMatch(/messages_select_policy/i);
+    expect(sql).toMatch(/u\.must_change_password\s*=\s*false/i);
   });
 
   it("configures private storage bucket and Realtime publication in 0003_storage_and_realtime.sql", () => {

@@ -126,7 +126,14 @@ export async function getSystemSettings(
 
   const admin = createAdminSupabaseClient();
   const env = getServerEnv();
-  const { data } = await admin.from("system_settings").select("key, value");
+  const { data, error } = await admin.from("system_settings").select("key, value");
+  if (error) {
+    throw new AppError(
+      "SETTINGS_FETCH_FAILED",
+      `ไม่สามารถโหลดการตั้งค่าระบบได้: ${error.message}`,
+      503,
+    );
+  }
 
   const map = new Map<string, unknown>();
   for (const row of data ?? []) {

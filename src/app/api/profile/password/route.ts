@@ -1,6 +1,7 @@
 import { requireAuth } from "@/lib/auth/session";
 import { AppError, jsonError, jsonOk } from "@/lib/errors";
 import { changePasswordSchema } from "@/lib/validation/schemas";
+import { checkRateLimit } from "@/lib/security/rate-limit";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { logActivity } from "@/lib/audit/logger";
@@ -8,10 +9,19 @@ import { logActivity } from "@/lib/audit/logger";
 export async function POST(request: Request) {
   try {
     const { user } = await requireAuth({ allowForcePasswordChange: true });
+
+    const rate = checkRateLimit(`change-pw:${user.id}`, 8, 60_000);
+    if (!rate.allowed) {
+      throw new AppError(
+        "RATE_LIMITED",
+        "พยายามเปลี่ยนรหัสผ่านบ่อยเกินไป กรุณารอสักครู่",
+        429,
+      );
+    }
+
     const body = await request.json();
     const { currentPassword, newPassword } = changePasswordSchema.parse(body);
 
-    // Verify current password before changing
     const supabase = await createServerSupabaseClient();
     const { error: verifyErr } = await supabase.auth.signInWithPassword({
       email: user.email,
@@ -40,16 +50,31 @@ export async function POST(request: Request) {
       );
     }
 
-    await admin
+    const { error: dbErr } = await admin
       .from("users")
       .update({ must_change_password: false })
       .eq("id", user.id);
 
-    // Re-sign in to ensure cookies carry a fresh session token
-    await supabase.auth.signInWithPassword({
+    if (dbErr) {
+      throw new AppError(
+        "PASSWORD_FLAG_UPDATE_FAILED",
+        `เปลี่ยนรหัสผ่านแล้วแต่ไม่สามารถอัปเดตสถานะบัญชีได้: ${dbErr.message}`,
+        500,
+      );
+    }
+
+    const { error: resignErr } = await supabase.auth.signInWithPassword({
       email: user.email,
       password: newPassword,
     });
+
+    if (resignErr) {
+      throw new AppError(
+        "SESSION_REFRESH_FAILED",
+        "เปลี่ยนรหัสผ่านสำเร็จแล้ว กรุณาเข้าสู่ระบบใหม่ด้วยรหัสผ่านใหม่",
+        401,
+      );
+    }
 
     await logActivity({
       actorId: user.id,

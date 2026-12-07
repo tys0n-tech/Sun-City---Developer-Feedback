@@ -204,7 +204,7 @@ export class GoogleDriveStorageProvider implements StorageProvider {
   async queryResumableOffset(
     sessionUri: string,
     totalSize: number,
-  ): Promise<number> {
+  ): Promise<{ uploadedBytes: number; completed: boolean; storageKey?: string }> {
     const token = await this.getAccessTokenFn();
     const res = await this.fetchImpl(sessionUri, {
       method: "PUT",
@@ -217,13 +217,23 @@ export class GoogleDriveStorageProvider implements StorageProvider {
 
     if (res.status === 308) {
       const rangeHeader = res.headers.get("range");
-      if (!rangeHeader) return 0;
+      if (!rangeHeader) {
+        return { uploadedBytes: 0, completed: false };
+      }
       const match = /bytes=0-(\d+)/i.exec(rangeHeader);
-      return match ? Number(match[1]) + 1 : 0;
+      return {
+        uploadedBytes: match ? Number(match[1]) + 1 : 0,
+        completed: false,
+      };
     }
 
     if (res.ok) {
-      return totalSize;
+      const fileData = (await res.json().catch(() => ({}))) as { id?: string };
+      return {
+        uploadedBytes: totalSize,
+        completed: Boolean(fileData.id),
+        storageKey: fileData.id,
+      };
     }
 
     throw new AppError(

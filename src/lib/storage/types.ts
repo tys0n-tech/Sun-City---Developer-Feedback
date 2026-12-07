@@ -41,6 +41,13 @@ export interface VerifyObjectParams {
   storageKey: string;
   declaredMime: string;
   allowedMimes: string[];
+  expectedSize?: number;
+}
+
+export interface ResumableOffsetStatus {
+  uploadedBytes: number;
+  completed: boolean;
+  storageKey?: string;
 }
 
 export interface ReadStreamResult {
@@ -61,7 +68,10 @@ export interface StorageProvider {
   readonly provider: StorageProviderType;
   initResumableUpload(params: InitResumableParams): Promise<InitResumableResult>;
   uploadChunk?(params: UploadChunkParams): Promise<UploadChunkResult>;
-  queryResumableOffset?(sessionUri: string, totalSize: number): Promise<number>;
+  queryResumableOffset?(
+    sessionUri: string,
+    totalSize: number,
+  ): Promise<ResumableOffsetStatus>;
   verifyUploadedObject?(params: VerifyObjectParams): Promise<void>;
   getReadStream(storageKey: string, mimeType: string): Promise<ReadStreamResult>;
   deleteObject(storageKey: string): Promise<void>;

@@ -17,6 +17,7 @@ import {
 import { useApp } from "@/components/providers/app-providers";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import type {
@@ -52,6 +53,8 @@ function AdminSettingsContent() {
   const [catColor, setCatColor] = useState("#007AFF");
   const [catDesc, setCatDesc] = useState("");
   const [addingCat, setAddingCat] = useState(false);
+  const [deleteCatTarget, setDeleteCatTarget] = useState<CategoryRow | null>(null);
+  const [deletingCat, setDeletingCat] = useState(false);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -170,13 +173,25 @@ function AdminSettingsContent() {
   };
 
   const handleDisconnectOAuth = async () => {
-    const res = await fetch(
-      "/api/admin/settings/google-drive/disconnect",
-      { method: "POST" },
-    );
-    if (res.ok) {
+    try {
+      const res = await fetch(
+        "/api/admin/settings/google-drive/disconnect",
+        { method: "POST" },
+      );
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: { message?: string };
+      };
+      if (!res.ok) {
+        throw new Error(json.error?.message || "ไม่สามารถยกเลิกการเชื่อมต่อได้");
+      }
       pushToast({ variant: "info", title: "ยกเลิกการเชื่อมต่อ Google Drive แล้ว" });
       await loadAll();
+    } catch (err) {
+      pushToast({
+        variant: "error",
+        title: "ดำเนินการไม่สำเร็จ",
+        description: err instanceof Error ? err.message : undefined,
+      });
     }
   };
 
@@ -213,21 +228,52 @@ function AdminSettingsContent() {
   };
 
   const handleToggleCategory = async (cat: CategoryRow) => {
-    const res = await fetch(`/api/admin/categories/${cat.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isActive: !cat.is_active }),
-    });
-    if (res.ok) await loadAll();
+    try {
+      const res = await fetch(`/api/admin/categories/${cat.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive: !cat.is_active }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: { message?: string };
+      };
+      if (!res.ok) {
+        throw new Error(json.error?.message || "อัปเดตสถานะหมวดหมู่ไม่สำเร็จ");
+      }
+      await loadAll();
+    } catch (err) {
+      pushToast({
+        variant: "error",
+        title: "เกิดข้อผิดพลาด",
+        description: err instanceof Error ? err.message : undefined,
+      });
+    }
   };
 
-  const handleDeleteCategory = async (catId: string) => {
-    const res = await fetch(`/api/admin/categories/${catId}`, {
-      method: "DELETE",
-    });
-    if (res.ok) {
+  const handleConfirmDeleteCategory = async () => {
+    if (!deleteCatTarget) return;
+    setDeletingCat(true);
+    try {
+      const res = await fetch(`/api/admin/categories/${deleteCatTarget.id}`, {
+        method: "DELETE",
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: { message?: string };
+      };
+      if (!res.ok) {
+        throw new Error(json.error?.message || "ลบหมวดหมู่ไม่สำเร็จ");
+      }
       pushToast({ variant: "success", title: "ลบหมวดหมู่แล้ว" });
+      setDeleteCatTarget(null);
       await loadAll();
+    } catch (err) {
+      pushToast({
+        variant: "error",
+        title: "ลบหมวดหมู่ไม่สำเร็จ",
+        description: err instanceof Error ? err.message : undefined,
+      });
+    } finally {
+      setDeletingCat(false);
     }
   };
 
@@ -507,11 +553,17 @@ function AdminSettingsContent() {
                         <Unlink className="h-3.5 w-3.5" /> ยกเลิกการเชื่อมต่อ
                       </Button>
                     )}
-                    <a href="/api/admin/settings/google-drive/oauth/start">
-                      <Button size="sm" disabled={!settings.google_drive_oauth_configured}>
-                        <Link2 className="h-3.5 w-3.5" /> เชื่อมต่อ Google Drive
-                      </Button>
-                    </a>
+                    <Button
+                      size="sm"
+                      disabled={!settings.google_drive_oauth_configured}
+                      onClick={() => {
+                        window.location.assign(
+                          "/api/admin/settings/google-drive/oauth/start",
+                        );
+                      }}
+                    >
+                      <Link2 className="h-3.5 w-3.5" /> เชื่อมต่อ Google Drive
+                    </Button>
                   </div>
                 </div>
               </div>
@@ -568,7 +620,7 @@ function AdminSettingsContent() {
               <input
                 type="number"
                 min={1}
-                max={100}
+                max={50}
                 value={settings.max_file_size_mb}
                 onChange={(e) =>
                   setSettings({
@@ -683,7 +735,7 @@ function AdminSettingsContent() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => void handleDeleteCategory(cat.id)}
+                  onClick={() => setDeleteCatTarget(cat)}
                 >
                   <Trash2 className="h-3.5 w-3.5 text-[#FF3B30]" />
                 </Button>
@@ -692,6 +744,16 @@ function AdminSettingsContent() {
           ))}
         </div>
       </Card>
+
+      <ConfirmDialog
+        open={Boolean(deleteCatTarget)}
+        onClose={() => setDeleteCatTarget(null)}
+        onConfirm={() => void handleConfirmDeleteCategory()}
+        loading={deletingCat}
+        title={`ลบหมวดหมู่ "${deleteCatTarget?.name ?? ""}"?`}
+        description="หมวดหมู่นี้จะถูกปิดใช้งานและซ่อนจากตัวเลือกข้อเสนอใหม่ โดยข้อเสนอเดิมที่ใช้หมวดหมู่นี้ยังคงอยู่ครบถ้วน"
+        confirmLabel="ยืนยันการลบ"
+      />
     </div>
   );
 }

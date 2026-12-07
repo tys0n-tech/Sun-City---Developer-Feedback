@@ -4,6 +4,7 @@ import React from "react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { CategoryPill, PriorityBadge, StatusBadge } from "@/components/ui/badge";
+import { sanitizePreviewHtml } from "@/lib/security/client-sanitize";
 import type { IdeaPriority } from "@/types/database";
 
 export function IdeaPreviewModal({
@@ -51,7 +52,8 @@ export function IdeaPreviewModal({
         <div
           className="prose-apple rounded-[16px] border border-[#E5E5EA] bg-[#F5F5F7]/50 p-4"
           dangerouslySetInnerHTML={{
-            __html: descriptionHtml || "<p>ไม่มีรายละเอียด</p>",
+            __html:
+              sanitizePreviewHtml(descriptionHtml) || "<p>ไม่มีรายละเอียด</p>",
           }}
         />
 

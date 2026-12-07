@@ -1,7 +1,8 @@
 import { requireAuth } from "@/lib/auth/session";
 import { AppError, jsonError, jsonOk } from "@/lib/errors";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import { canDeleteMessage } from "@/lib/security/rbac";
+import { getSystemSettings } from "@/lib/settings/service";
+import { canDeleteMessage, canViewIdea } from "@/lib/security/rbac";
 import { logActivity } from "@/lib/audit/logger";
 
 export async function DELETE(
@@ -11,7 +12,27 @@ export async function DELETE(
   try {
     const { user } = await requireAuth();
     const { id: ideaId, messageId } = await context.params;
+    const settings = await getSystemSettings();
     const admin = createAdminSupabaseClient();
+
+    const { data: idea } = await admin
+      .from("ideas")
+      .select("id, created_by")
+      .eq("id", ideaId)
+      .is("deleted_at", null)
+      .maybeSingle();
+
+    if (
+      !idea ||
+      !canViewIdea(
+        user.role,
+        user.id,
+        idea.created_by,
+        settings.admins_can_view_all_ideas,
+      )
+    ) {
+      throw new AppError("FORBIDDEN", "คุณไม่มีสิทธิ์เข้าถึงห้องสนทนานี้", 403);
+    }
 
     const { data: msg } = await admin
       .from("messages")
@@ -33,15 +54,23 @@ export async function DELETE(
     }
 
     const now = new Date().toISOString();
-    await admin
+    const { error: msgErr } = await admin
       .from("messages")
       .update({ deleted_at: now, content: "" })
       .eq("id", messageId);
 
-    await admin
+    if (msgErr) {
+      throw new AppError("MESSAGE_DELETE_FAILED", msgErr.message, 500);
+    }
+
+    const { error: attErr } = await admin
       .from("message_attachments")
       .update({ deleted_at: now })
       .eq("message_id", messageId);
+
+    if (attErr) {
+      throw new AppError("ATTACHMENT_DELETE_FAILED", attErr.message, 500);
+    }
 
     await logActivity({
       actorId: user.id,

@@ -15,9 +15,29 @@ import type {
 
 export const SUPABASE_ATTACHMENTS_BUCKET = "nexus-attachments";
 
+export interface PrefixDownloadMeta {
+  status: number;
+  bytes: Uint8Array;
+  totalSize?: number;
+}
+
 export interface SupabaseProviderDeps {
   downloadPrefixBytes?: (storageKey: string) => Promise<Uint8Array>;
+  downloadPrefixWithMeta?: (storageKey: string) => Promise<PrefixDownloadMeta>;
   deleteObjectImpl?: (storageKey: string) => Promise<void>;
+}
+
+function parseTotalSizeFromHeaders(headers: Headers): number | undefined {
+  const contentRange = headers.get("content-range");
+  if (contentRange) {
+    const match = /\/(\d+)$/.exec(contentRange.trim());
+    if (match) return Number(match[1]);
+  }
+  const contentLength = headers.get("content-length");
+  if (contentLength && /^\d+$/.test(contentLength.trim())) {
+    return Number(contentLength.trim());
+  }
+  return undefined;
 }
 
 export class SupabaseStorageProvider implements StorageProvider {
@@ -46,10 +66,13 @@ export class SupabaseStorageProvider implements StorageProvider {
   }
 
   async verifyUploadedObject(params: VerifyObjectParams): Promise<void> {
-    let prefixBytes: Uint8Array;
+    let meta: PrefixDownloadMeta;
 
-    if (this.deps.downloadPrefixBytes) {
-      prefixBytes = await this.deps.downloadPrefixBytes(params.storageKey);
+    if (this.deps.downloadPrefixWithMeta) {
+      meta = await this.deps.downloadPrefixWithMeta(params.storageKey);
+    } else if (this.deps.downloadPrefixBytes) {
+      const bytes = await this.deps.downloadPrefixBytes(params.storageKey);
+      meta = { status: 206, bytes };
     } else {
       const admin = createAdminSupabaseClient();
       const { data: signed, error: signErr } = await admin.storage
@@ -67,19 +90,48 @@ export class SupabaseStorageProvider implements StorageProvider {
       const res = await fetch(signed.signedUrl, {
         headers: { Range: "bytes=0-31" },
       });
-      if (!res.ok) {
+      const bytes = res.ok
+        ? new Uint8Array(await res.arrayBuffer())
+        : new Uint8Array();
+      meta = {
+        status: res.status,
+        bytes,
+        totalSize: parseTotalSizeFromHeaders(res.headers),
+      };
+    }
+
+    try {
+      // HTTP 416 Range Not Satisfiable occurs on 0-byte objects -> delete immediately
+      if (meta.status === 416) {
+        throw new AppError(
+          "INVALID_FILE_SIGNATURE",
+          "ไฟล์ว่างเปล่า (0 bytes) ไม่สามารถอัปโหลดได้",
+          400,
+        );
+      }
+
+      if (meta.status < 200 || meta.status >= 300) {
         throw new AppError(
           "UPLOAD_VERIFY_FAILED",
           "ไม่สามารถตรวจสอบไฟล์ที่อัปโหลดได้",
           400,
         );
       }
-      prefixBytes = new Uint8Array(await res.arrayBuffer());
-    }
 
-    try {
+      if (
+        params.expectedSize !== undefined &&
+        meta.totalSize !== undefined &&
+        meta.totalSize !== params.expectedSize
+      ) {
+        throw new AppError(
+          "FILE_SIZE_MISMATCH",
+          "ขนาดไฟล์ที่อัปโหลดไม่ตรงกับที่แจ้งไว้ (ไฟล์ถูกลบออกเพื่อความปลอดภัย)",
+          400,
+        );
+      }
+
       assertValidImageMagicBytes(
-        prefixBytes,
+        meta.bytes,
         params.declaredMime,
         params.allowedMimes,
       );

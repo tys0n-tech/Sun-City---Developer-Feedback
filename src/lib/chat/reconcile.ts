@@ -8,6 +8,16 @@ export interface ClientChatMessage extends ChatMessageDTO {
   retryUploadSessionIds?: string[];
 }
 
+export function shouldMarkMessageRead(
+  lastMessageId: string | null | undefined,
+  lastMarkedId: string | null,
+  visibilityState: string,
+): boolean {
+  if (!lastMessageId || lastMessageId.startsWith("temp-")) return false;
+  if (visibilityState !== "visible") return false;
+  return lastMessageId !== lastMarkedId;
+}
+
 export function reconcileMessages(
   current: ClientChatMessage[],
   incoming: ClientChatMessage[],

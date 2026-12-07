@@ -103,3 +103,24 @@ export function assertValidImageMagicBytes(
 
   return detected;
 }
+
+const SAFE_DOWNLOAD_IMAGE_MIMES: ReadonlySet<SupportedImageMime> = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+]);
+
+export function sanitizeDownloadImageMime(
+  rawMime: string | null | undefined,
+): SupportedImageMime {
+  const base = (rawMime ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+  if (SAFE_DOWNLOAD_IMAGE_MIMES.has(base as SupportedImageMime)) {
+    return base as SupportedImageMime;
+  }
+  throw new AppError(
+    "UNSAFE_MEDIA_TYPE",
+    "ประเภทไฟล์แนบไม่ปลอดภัยสำหรับการแสดงผล",
+    400,
+  );
+}

@@ -99,8 +99,16 @@ export function ChunkedDropzone({
             ),
           );
         })
-        .catch(() => {
-          // Handled via onProgress error state
+        .catch((err) => {
+          const message =
+            err instanceof Error ? err.message : "อัปโหลดไฟล์ไม่สำเร็จ";
+          onItemsChange((prev) =>
+            prev.map((item) =>
+              item.localId === localId && item.state !== "completed"
+                ? { ...item, state: "error", error: message }
+                : item,
+            ),
+          );
         });
     },
     [context, ideaId, onItemsChange],

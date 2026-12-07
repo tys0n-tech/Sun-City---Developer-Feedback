@@ -25,6 +25,7 @@ export async function GET(
     }
 
     let uploadedBytes = Number(session.uploaded_bytes);
+    let currentStatus = session.status;
 
     if (
       session.storage_provider === "google_drive" &&
@@ -35,20 +36,29 @@ export async function GET(
       const settings = await getSystemSettings();
       const provider = getStorageProvider("google_drive", settings);
       if (provider.queryResumableOffset) {
-        uploadedBytes = await provider.queryResumableOffset(
+        const probe = await provider.queryResumableOffset(
           session.external_session_uri,
           Number(session.total_size),
         );
+        uploadedBytes = probe.uploadedBytes;
+        const updates: Record<string, unknown> = {
+          uploaded_bytes: uploadedBytes,
+        };
+        if (probe.completed && probe.storageKey) {
+          updates.status = "completed";
+          updates.storage_key = probe.storageKey;
+          currentStatus = "completed";
+        }
         await admin
           .from("upload_sessions")
-          .update({ uploaded_bytes: uploadedBytes })
+          .update(updates)
           .eq("id", sessionId);
       }
     }
 
     return jsonOk({
       sessionId: session.id,
-      status: session.status,
+      status: currentStatus,
       provider: session.storage_provider,
       uploadedBytes,
       totalSize: Number(session.total_size),

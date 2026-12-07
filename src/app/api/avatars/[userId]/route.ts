@@ -4,6 +4,7 @@ import { AppError, jsonError } from "@/lib/errors";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getSystemSettings } from "@/lib/settings/service";
 import { getStorageProvider } from "@/lib/storage/factory";
+import { sanitizeDownloadImageMime } from "@/lib/security/magic-bytes";
 import type { StorageProviderType } from "@/types/database";
 
 export async function GET(
@@ -29,6 +30,7 @@ export async function GET(
       throw new AppError("AVATAR_NOT_FOUND", "ไม่พบรูปโปรไฟล์", 404);
     }
 
+    const safeContentType = sanitizeDownloadImageMime(session.mime_type);
     const settings = await getSystemSettings();
     const provider = getStorageProvider(
       session.storage_provider as StorageProviderType,
@@ -36,7 +38,7 @@ export async function GET(
     );
     const result = await provider.getReadStream(
       session.storage_key,
-      session.mime_type,
+      safeContentType,
     );
 
     if (result.redirectUrl) {
@@ -53,8 +55,9 @@ export async function GET(
     return new Response(result.stream, {
       status: 200,
       headers: {
-        "Content-Type": result.contentType,
+        "Content-Type": safeContentType,
         "Cache-Control": "private, max-age=3600",
+        "X-Content-Type-Options": "nosniff",
       },
     });
   } catch (err) {

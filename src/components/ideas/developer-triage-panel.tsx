@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Check, Save, UserCheck, Wrench } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -37,6 +37,12 @@ export function DeveloperTriagePanel({
   );
   const [resUploads, setResUploads] = useState<UploadedAttachmentItem[]>([]);
   const [savingResolution, setSavingResolution] = useState(false);
+
+  useEffect(() => {
+    setStatus(idea.status);
+    setSelectedDevIds(idea.assignees.map((a) => a.id));
+    setResolutionNotes(idea.resolution_notes ?? "");
+  }, [idea.id, idea.updated_at, idea.status, idea.resolution_notes, idea.assignees]);
 
   const handleSaveStatus = async () => {
     if (status === "rejected" && statusNote.trim().length < 5) {

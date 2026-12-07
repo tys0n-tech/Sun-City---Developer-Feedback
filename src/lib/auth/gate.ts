@@ -15,6 +15,8 @@ const PASSWORD_CHANGE_EXEMPT_PATHS = [
   "/api/auth/logout",
 ];
 
+const PASSWORD_CHANGE_EXEMPT_PREFIXES = ["/api/avatars/"];
+
 export function evaluateUserGate(
   user: GateCheckInput,
   options?: { pathname?: string; allowForcePasswordChange?: boolean },
@@ -34,6 +36,9 @@ export function evaluateUserGate(
       options?.allowForcePasswordChange === true ||
       PASSWORD_CHANGE_EXEMPT_PATHS.some(
         (prefix) => pathname === prefix || pathname.startsWith(`${prefix}?`),
+      ) ||
+      PASSWORD_CHANGE_EXEMPT_PREFIXES.some((prefix) =>
+        pathname.startsWith(prefix),
       );
     if (!exempt) {
       return {

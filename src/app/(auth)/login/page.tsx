@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import { AlertCircle, Eye, EyeOff, Lock, Mail, ShieldCheck, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { sanitizeRedirectPath } from "@/lib/security/redirect";
 import { APP_BRAND_NAME } from "@/types/domain";
 
 function LoginFormContent() {
@@ -48,7 +49,7 @@ function LoginFormContent() {
       if (json.data.user.must_change_password) {
         router.replace("/profile?forcePasswordChange=1");
       } else {
-        router.replace(nextPath.startsWith("/") ? nextPath : "/dashboard");
+        router.replace(sanitizeRedirectPath(nextPath, "/dashboard"));
       }
       router.refresh();
     } catch {

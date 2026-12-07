@@ -2,7 +2,10 @@
 
 import * as tus from "tus-js-client";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
-import { computeChunkRanges } from "@/lib/upload/chunk-math";
+import {
+  computeChunkRanges,
+  isRetryableUploadStatus,
+} from "@/lib/upload/chunk-math";
 import type { StorageProviderType, UploadContext } from "@/types/database";
 
 export type UploadTaskState =
@@ -49,6 +52,13 @@ export interface ChunkedUploadHandle {
   abort: () => void;
 }
 
+class NonRetryableUploadError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "NonRetryableUploadError";
+  }
+}
+
 interface InitResponse {
   data: {
     sessionId: string;
@@ -88,7 +98,9 @@ export function uploadFileChunked(
 ): ChunkedUploadHandle {
   let paused = false;
   let aborted = false;
+  let activeSessionId: string | undefined;
   let activeTus: tus.Upload | null = null;
+  let tusRejectRef: ((reason?: unknown) => void) | null = null;
   let resumeResolver: (() => void) | null = null;
 
   const waitIfPaused = async () => {
@@ -156,6 +168,7 @@ export function uploadFileChunked(
       fallbackUsed,
     } = initJson.data;
 
+    activeSessionId = sessionId;
     const totalChunks = Math.max(1, Math.ceil(totalBytes / chunkSize));
 
     // Mode 1: Direct Supabase Storage TUS Resumable Upload (6 MB fixed chunks)
@@ -166,10 +179,23 @@ export function uploadFileChunked(
       } = await supabase.auth.getSession();
       const accessToken = session?.access_token;
       if (!accessToken) {
-        throw new Error("เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่");
+        const msg = "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่";
+        onProgress({
+          sessionId,
+          provider,
+          uploadedBytes: 0,
+          totalBytes,
+          percent: 0,
+          chunkIndex: 0,
+          totalChunks,
+          state: "error",
+          error: msg,
+        });
+        throw new Error(msg);
       }
 
       await new Promise<void>((resolve, reject) => {
+        tusRejectRef = reject;
         const upload = new tus.Upload(file, {
           endpoint: tusEndpoint,
           retryDelays: [0, 1000, 3000, 5000],
@@ -213,7 +239,10 @@ export function uploadFileChunked(
               state: paused ? "paused" : "uploading",
             });
           },
-          onSuccess: () => resolve(),
+          onSuccess: () => {
+            tusRejectRef = null;
+            resolve();
+          },
         });
 
         activeTus = upload;
@@ -267,17 +296,23 @@ export function uploadFileChunked(
         }
         await waitIfPaused();
 
-        const ranges = computeChunkRanges(totalBytes, chunkSize, currentOffset);
-        const currentRange = ranges[0];
-        if (!currentRange) break;
-
-        const slice = file.slice(currentRange.start, currentRange.end + 1);
         let uploaded = false;
         let lastError = "อัปโหลดชิ้นไฟล์ไม่สำเร็จ";
+        let lastChunkIndex = Math.floor(currentOffset / chunkSize) + 1;
 
         for (let attempt = 0; attempt < 3; attempt++) {
           if (aborted) break;
           await waitIfPaused();
+
+          // Recompute range & slice on EVERY attempt from currentOffset
+          const ranges = computeChunkRanges(totalBytes, chunkSize, currentOffset);
+          const currentRange = ranges[0];
+          if (!currentRange) {
+            uploaded = true;
+            break;
+          }
+          lastChunkIndex = currentRange.index + 1;
+          const slice = file.slice(currentRange.start, currentRange.end + 1);
 
           onProgress({
             sessionId,
@@ -285,7 +320,7 @@ export function uploadFileChunked(
             uploadedBytes: currentOffset,
             totalBytes,
             percent: Math.min(99, Math.round((currentOffset / totalBytes) * 100)),
-            chunkIndex: currentRange.index + 1,
+            chunkIndex: lastChunkIndex,
             totalChunks,
             state: "uploading",
           });
@@ -311,32 +346,42 @@ export function uploadFileChunked(
               break;
             }
 
-            // Do not retry deterministic 4xx client validation failures (e.g. magic bytes)
-            if (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429) {
-              throw new Error(json.error?.message || lastError);
+            const errMsg = json.error?.message || `HTTP ${res.status}`;
+            if (!isRetryableUploadStatus(res.status)) {
+              throw new NonRetryableUploadError(errMsg);
             }
-
-            lastError = json.error?.message || `HTTP ${res.status}`;
+            lastError = errMsg;
           } catch (err) {
-            if (
-              err instanceof Error &&
-              (err.message.includes("ประเภทไฟล์") ||
-                err.message.includes("signature") ||
-                err.message.includes("เนื้อหาไฟล์"))
-            ) {
+            if (err instanceof NonRetryableUploadError) {
+              onProgress({
+                sessionId,
+                provider,
+                uploadedBytes: currentOffset,
+                totalBytes,
+                percent: Math.round((currentOffset / totalBytes) * 100),
+                chunkIndex: lastChunkIndex,
+                totalChunks,
+                state: "error",
+                error: err.message,
+              });
               throw err;
             }
             lastError = err instanceof Error ? err.message : lastError;
           }
 
-          // Query server/Google Drive confirmed offset before retrying
+          // Query server/Google Drive confirmed offset before next retry
           await new Promise((r) => setTimeout(r, 800 * Math.pow(2, attempt)));
           try {
             const statusRes = await fetch(`/api/uploads/${sessionId}/status`);
             if (statusRes.ok) {
               const statusJson = (await statusRes.json()) as {
-                data?: { uploadedBytes: number };
+                data?: { uploadedBytes: number; status?: string };
               };
+              if (statusJson.data?.status === "completed") {
+                currentOffset = totalBytes;
+                uploaded = true;
+                break;
+              }
               if (typeof statusJson.data?.uploadedBytes === "number") {
                 currentOffset = statusJson.data.uploadedBytes;
                 if (currentOffset > currentRange.end) {
@@ -357,7 +402,7 @@ export function uploadFileChunked(
             uploadedBytes: currentOffset,
             totalBytes,
             percent: Math.round((currentOffset / totalBytes) * 100),
-            chunkIndex: currentRange.index + 1,
+            chunkIndex: lastChunkIndex,
             totalChunks,
             state: "error",
             error: lastError,
@@ -407,6 +452,16 @@ export function uploadFileChunked(
       aborted = true;
       paused = false;
       activeTus?.abort(true).catch(() => {});
+      if (tusRejectRef) {
+        const rej = tusRejectRef;
+        tusRejectRef = null;
+        rej(new Error("ยกเลิกการอัปโหลดแล้ว"));
+      }
+      if (activeSessionId) {
+        void fetch(`/api/uploads/${activeSessionId}`, { method: "DELETE" }).catch(
+          () => {},
+        );
+      }
       if (resumeResolver) {
         const fn = resumeResolver;
         resumeResolver = null;

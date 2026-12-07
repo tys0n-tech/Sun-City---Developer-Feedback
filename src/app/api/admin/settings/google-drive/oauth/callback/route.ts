@@ -11,6 +11,18 @@ export async function GET(request: Request) {
   const env = getServerEnv();
   const settingsUrl = new URL("/admin/settings", env.appUrl);
 
+  const redirectClearingCookie = (target: URL) => {
+    const res = NextResponse.redirect(target);
+    res.cookies.set(OAUTH_STATE_COOKIE, "", {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      maxAge: 0,
+      path: "/api/admin/settings/google-drive/oauth",
+    });
+    return res;
+  };
+
   try {
     const { user } = await requireRole(["super_admin"]);
     const url = new URL(request.url);
@@ -20,7 +32,7 @@ export async function GET(request: Request) {
 
     if (oauthErr) {
       settingsUrl.searchParams.set("driveError", oauthErr);
-      return NextResponse.redirect(settingsUrl);
+      return redirectClearingCookie(settingsUrl);
     }
 
     const cookieStore = await cookies();
@@ -34,7 +46,7 @@ export async function GET(request: Request) {
       )
     ) {
       settingsUrl.searchParams.set("driveError", "invalid_oauth_state");
-      return NextResponse.redirect(settingsUrl);
+      return redirectClearingCookie(settingsUrl);
     }
 
     const settings = await getSystemSettings(true);
@@ -63,7 +75,7 @@ export async function GET(request: Request) {
         "driveError",
         tokenJson.error_description || "missing_refresh_token",
       );
-      return NextResponse.redirect(settingsUrl);
+      return redirectClearingCookie(settingsUrl);
     }
 
     let accountEmail = "";
@@ -102,12 +114,10 @@ export async function GET(request: Request) {
     });
 
     settingsUrl.searchParams.set("drive", "connected");
-    const response = NextResponse.redirect(settingsUrl);
-    response.cookies.delete(OAUTH_STATE_COOKIE);
-    return response;
+    return redirectClearingCookie(settingsUrl);
   } catch (err) {
     console.error("[Google Drive OAuth Callback Error]", err);
     settingsUrl.searchParams.set("driveError", "callback_failed");
-    return NextResponse.redirect(settingsUrl);
+    return redirectClearingCookie(settingsUrl);
   }
 }

@@ -12,6 +12,17 @@ function isPublicPath(pathname: string): boolean {
   );
 }
 
+function redirectWithResponseCookies(
+  url: URL,
+  source: NextResponse,
+): NextResponse {
+  const redirectRes = NextResponse.redirect(url);
+  for (const c of source.cookies.getAll()) {
+    redirectRes.cookies.set(c);
+  }
+  return redirectRes;
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -58,10 +69,32 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   if (isPublicPath(pathname)) {
-    if (authUser && pathname === "/login") {
-      const url = request.nextUrl.clone();
-      url.pathname = "/dashboard";
-      return NextResponse.redirect(url);
+    if (
+      authUser &&
+      pathname === "/login" &&
+      request.nextUrl.searchParams.get("error") !== "suspended"
+    ) {
+      try {
+        const admin = createAdminSupabaseClient();
+        const { data: profile } = await admin
+          .from("users")
+          .select("is_active, deleted_at, must_change_password")
+          .eq("id", authUser.id)
+          .single();
+
+        if (profile && profile.is_active && !profile.deleted_at) {
+          const url = request.nextUrl.clone();
+          if (profile.must_change_password) {
+            url.pathname = "/profile";
+            url.searchParams.set("forcePasswordChange", "1");
+          } else {
+            url.pathname = "/dashboard";
+          }
+          return redirectWithResponseCookies(url, response);
+        }
+      } catch {
+        // Stay on /login cleanly if profile lookup fails
+      }
     }
     return response;
   }
@@ -76,28 +109,29 @@ export async function middleware(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("next", pathname);
-    return NextResponse.redirect(url);
+    return redirectWithResponseCookies(url, response);
   }
 
-  // Check active status, soft-delete, forced password change, and /admin role gate
+  // Check active status, soft-delete, forced password change, and /admin role gate (fail closed)
   try {
     const admin = createAdminSupabaseClient();
-    const { data: profile } = await admin
+    const { data: profile, error: profileError } = await admin
       .from("users")
       .select("is_active, deleted_at, must_change_password, roles(slug)")
       .eq("id", authUser.id)
       .single();
 
-    if (!profile) {
+    if (profileError || !profile) {
       if (pathname.startsWith("/api/")) {
         return NextResponse.json(
           { error: { code: "UNAUTHORIZED", message: "ไม่พบบัญชีผู้ใช้ในระบบ" } },
           { status: 401 },
         );
       }
+      await supabase.auth.signOut();
       const url = request.nextUrl.clone();
       url.pathname = "/login";
-      return NextResponse.redirect(url);
+      return redirectWithResponseCookies(url, response);
     }
 
     const gate = evaluateUserGate(
@@ -111,10 +145,17 @@ export async function middleware(request: NextRequest) {
 
     if (!gate.ok) {
       if (pathname.startsWith("/api/")) {
-        return NextResponse.json(
+        if (gate.code === "ACCOUNT_SUSPENDED") {
+          await supabase.auth.signOut();
+        }
+        const errRes = NextResponse.json(
           { error: { code: gate.code, message: gate.message } },
           { status: gate.status },
         );
+        for (const c of response.cookies.getAll()) {
+          errRes.cookies.set(c);
+        }
+        return errRes;
       }
       const url = request.nextUrl.clone();
       if (gate.code === "PASSWORD_CHANGE_REQUIRED") {
@@ -125,7 +166,7 @@ export async function middleware(request: NextRequest) {
         url.pathname = "/login";
         url.searchParams.set("error", "suspended");
       }
-      return NextResponse.redirect(url);
+      return redirectWithResponseCookies(url, response);
     }
 
     const roleObj = Array.isArray(profile.roles)
@@ -145,10 +186,24 @@ export async function middleware(request: NextRequest) {
       }
       const url = request.nextUrl.clone();
       url.pathname = "/dashboard";
-      return NextResponse.redirect(url);
+      return redirectWithResponseCookies(url, response);
     }
   } catch (err) {
-    console.error("[Middleware] Profile verification error:", err);
+    console.error("[Middleware] Profile verification error (failing closed):", err);
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json(
+        {
+          error: {
+            code: "AUTH_SERVICE_UNAVAILABLE",
+            message: "ไม่สามารถตรวจสอบสิทธิ์ผู้ใช้งานได้ชั่วคราว กรุณาลองใหม่",
+          },
+        },
+        { status: 503 },
+      );
+    }
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    return redirectWithResponseCookies(url, response);
   }
 
   return response;

@@ -38,7 +38,7 @@ export async function POST(
     const shouldSuspend =
       typeof body.suspend === "boolean" ? body.suspend : target.is_active;
 
-    await admin
+    const { error: dbErr } = await admin
       .from("users")
       .update({
         is_active: !shouldSuspend,
@@ -46,9 +46,17 @@ export async function POST(
       })
       .eq("id", id);
 
-    await admin.auth.admin.updateUserById(id, {
+    if (dbErr) {
+      throw new AppError("USER_SUSPEND_FAILED", dbErr.message, 500);
+    }
+
+    const { error: authErr } = await admin.auth.admin.updateUserById(id, {
       ban_duration: shouldSuspend ? "876000h" : "none",
     });
+
+    if (authErr) {
+      throw new AppError("USER_SUSPEND_AUTH_FAILED", authErr.message, 500);
+    }
 
     await logActivity({
       actorId: actor.id,

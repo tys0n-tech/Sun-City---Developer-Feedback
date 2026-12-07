@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { AppError } from "@/lib/errors";
 
 export const OAUTH_STATE_COOKIE = "sc_gdrive_oauth_state";
 
@@ -59,11 +60,19 @@ export function signOAuthState(
   userId: string,
   secretKey: string,
 ): { state: string; cookieValue: string } {
+  const key = secretKey.trim();
+  if (!key) {
+    throw new AppError(
+      "MISSING_ENCRYPTION_KEY",
+      "ต้องตั้งค่า SETTINGS_ENCRYPTION_KEY ก่อนเชื่อมต่อ Google Drive OAuth",
+      500,
+    );
+  }
   const state = crypto.randomBytes(24).toString("hex");
   const expiresAt = Date.now() + 10 * 60 * 1000;
   const payload = `${state}.${userId}.${expiresAt}`;
   const sig = crypto
-    .createHmac("sha256", secretKey || "fallback-dev-secret")
+    .createHmac("sha256", key)
     .update(payload)
     .digest("hex");
   return {
@@ -78,7 +87,8 @@ export function verifyOAuthStateCookie(
   expectedUserId: string,
   secretKey: string,
 ): boolean {
-  if (!returnedState || !cookieValue) return false;
+  const key = secretKey.trim();
+  if (!returnedState || !cookieValue || !key) return false;
   const parts = cookieValue.split(".");
   if (parts.length !== 4) return false;
   const [state, userId, expiresAtStr, sig] = parts;
@@ -87,7 +97,7 @@ export function verifyOAuthStateCookie(
   if (Number(expiresAtStr) < Date.now()) return false;
 
   const expectedSig = crypto
-    .createHmac("sha256", secretKey || "fallback-dev-secret")
+    .createHmac("sha256", key)
     .update(`${state}.${userId}.${expiresAtStr}`)
     .digest("hex");
 

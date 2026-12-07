@@ -5,6 +5,7 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getSystemSettings } from "@/lib/settings/service";
 import { getStorageProvider } from "@/lib/storage/factory";
 import { canViewIdea } from "@/lib/security/rbac";
+import { sanitizeDownloadImageMime } from "@/lib/security/magic-bytes";
 import type { StorageProviderType } from "@/types/database";
 
 export async function GET(
@@ -54,13 +55,14 @@ export async function GET(
       throw new AppError("FORBIDDEN", "คุณไม่มีสิทธิ์เปิดดูไฟล์แนบนี้", 403);
     }
 
+    const safeContentType = sanitizeDownloadImageMime(attachment.mime_type);
     const provider = getStorageProvider(
       attachment.storage_provider as StorageProviderType,
       settings,
     );
     const result = await provider.getReadStream(
       attachment.storage_key,
-      attachment.mime_type,
+      safeContentType,
     );
 
     if (result.redirectUrl) {
@@ -75,9 +77,10 @@ export async function GET(
     }
 
     const headers = new Headers({
-      "Content-Type": result.contentType,
+      "Content-Type": safeContentType,
       "Content-Disposition": `inline; filename="${encodeURIComponent(attachment.file_name)}"`,
       "Cache-Control": "private, max-age=3600",
+      "X-Content-Type-Options": "nosniff",
     });
     if (result.contentLength) {
       headers.set("Content-Length", String(result.contentLength));

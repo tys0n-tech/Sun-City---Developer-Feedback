@@ -1,6 +1,6 @@
 import { requireRole } from "@/lib/auth/session";
 import { AppError, jsonError, jsonOk } from "@/lib/errors";
-import { adminCategorySchema } from "@/lib/validation/schemas";
+import { adminUpdateCategorySchema } from "@/lib/validation/schemas";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { logActivity } from "@/lib/audit/logger";
 
@@ -12,7 +12,7 @@ export async function PATCH(
     const { user: actor } = await requireRole(["super_admin"]);
     const { id } = await context.params;
     const body = await request.json();
-    const input = adminCategorySchema.partial().parse(body);
+    const input = adminUpdateCategorySchema.parse(body);
 
     const admin = createAdminSupabaseClient();
     const updates: Record<string, unknown> = {};

@@ -45,6 +45,7 @@ export async function POST(
           storageKey: session.storage_key,
           declaredMime: session.mime_type,
           allowedMimes: settings.allowed_mime_types,
+          expectedSize: Number(session.total_size),
         });
       } catch (verifyErr) {
         await admin
@@ -74,13 +75,19 @@ export async function POST(
         },
         request,
       });
+
+      return jsonOk({
+        sessionId: session.id,
+        status: "completed",
+        storageProvider: session.storage_provider,
+      });
     }
 
-    return jsonOk({
-      sessionId: session.id,
-      status: "completed",
-      storageProvider: session.storage_provider,
-    });
+    throw new AppError(
+      "UPLOAD_INCOMPLETE",
+      "การอัปโหลดชิ้นไฟล์ยังไม่สมบูรณ์ กรุณาส่งชิ้นไฟล์ให้ครบก่อนยืนยัน",
+      400,
+    );
   } catch (err) {
     return jsonError(err);
   }

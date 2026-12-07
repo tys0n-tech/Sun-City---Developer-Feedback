@@ -6,7 +6,7 @@ import { logActivity } from "@/lib/audit/logger";
 
 export async function PATCH(request: Request) {
   try {
-    const { user } = await requireAuth({ allowForcePasswordChange: true });
+    const { user } = await requireAuth();
     const body = await request.json();
     const input = updateProfileSchema.parse(body);
     const admin = createAdminSupabaseClient();

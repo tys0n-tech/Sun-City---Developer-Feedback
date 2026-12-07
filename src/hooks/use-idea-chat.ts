@@ -5,6 +5,7 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/env";
 import {
   reconcileMessages,
+  shouldMarkMessageRead,
   type ClientChatMessage,
 } from "@/lib/chat/reconcile";
 import type {
@@ -42,11 +43,16 @@ export function useIdeaChat(options: {
   const channelRef = useRef<ReturnType<
     ReturnType<typeof createBrowserSupabaseClient>["channel"]
   > | null>(null);
+  const onIdeaUpdatedRef = useRef(onIdeaUpdated);
+  onIdeaUpdatedRef.current = onIdeaUpdated;
+
   const lastTypingEmitRef = useRef<number>(0);
   const typingTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(
     new Map(),
   );
   const hadDroppedRef = useRef(false);
+  const lastMarkedMessageIdRef = useRef<string | null>(null);
+  const markReadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const messagesRef = useRef<ClientChatMessage[]>([]);
   messagesRef.current = messages;
 
@@ -54,23 +60,39 @@ export function useIdeaChat(options: {
     rows.map((m) => ({ ...m, deliveryState: "sent" }));
 
   const markRead = useCallback(
-    async (lastMessageId?: string | null) => {
+    (lastMessageId?: string | null) => {
       if (!currentUser) return;
-      try {
-        await fetch(`/api/ideas/${ideaId}/read`, {
+      if (
+        !shouldMarkMessageRead(
+          lastMessageId,
+          lastMarkedMessageIdRef.current,
+          typeof document !== "undefined" ? document.visibilityState : "hidden",
+        )
+      ) {
+        return;
+      }
+
+      if (markReadTimerRef.current) clearTimeout(markReadTimerRef.current);
+      markReadTimerRef.current = setTimeout(() => {
+        if (!lastMessageId || lastMessageId === lastMarkedMessageIdRef.current) {
+          return;
+        }
+        lastMarkedMessageIdRef.current = lastMessageId;
+        void fetch(`/api/ideas/${ideaId}/read`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ lastReadMessageId: lastMessageId ?? null }),
+          body: JSON.stringify({ lastReadMessageId: lastMessageId }),
+        }).catch(() => {
+          lastMarkedMessageIdRef.current = null;
         });
-      } catch {
-        // Non-critical
-      }
+      }, 350);
     },
     [currentUser, ideaId],
   );
 
   const fetchLatest = useCallback(
-    async (afterIso?: string) => {
+    async (opts?: { afterIso?: string; skipMarkRead?: boolean }) => {
+      const afterIso = opts?.afterIso;
       const qs = afterIso
         ? `?after=${encodeURIComponent(afterIso)}`
         : "?limit=40";
@@ -84,6 +106,7 @@ export function useIdeaChat(options: {
         };
       };
       if (!json.data) return;
+
       const incoming = toClientMessages(json.data.messages);
       if (afterIso) {
         if (incoming.length > 0) {
@@ -94,9 +117,12 @@ export function useIdeaChat(options: {
         setHasMore(json.data.hasMore);
       }
       setReadReceipts(json.data.readReceipts);
-      const last = json.data.messages[json.data.messages.length - 1];
-      if (last && document.visibilityState === "visible") {
-        void markRead(last.id);
+
+      if (!opts?.skipMarkRead) {
+        const last = json.data.messages[json.data.messages.length - 1];
+        if (last) {
+          markRead(last.id);
+        }
       }
     },
     [ideaId, markRead],
@@ -126,6 +152,14 @@ export function useIdeaChat(options: {
   }, [hasMore, ideaId, loadingOlder]);
 
   useEffect(() => {
+    // Reset thread state cleanly on idea navigation (prevents cross-idea message leakage)
+    setMessages([]);
+    setReadReceipts([]);
+    setTypingUsers([]);
+    setHasMore(false);
+    lastMarkedMessageIdRef.current = null;
+    hadDroppedRef.current = false;
+
     if (!currentUser || !ideaId) return;
     let active = true;
 
@@ -140,15 +174,14 @@ export function useIdeaChat(options: {
     const channel = supabase.channel(`nexus:idea:${ideaId}`);
     channelRef.current = channel;
 
-    const refreshTail = () => {
+    const refreshTail = (skipMarkRead = false) => {
       const lastSent = [...messagesRef.current]
         .reverse()
         .find((m) => !m.id.startsWith("temp-"));
-      // Look back 5s slightly to ensure updates/attachments arrive cleanly; reconcileMessages deduplicates
       const since = lastSent
         ? new Date(new Date(lastSent.created_at).getTime() - 5000).toISOString()
         : undefined;
-      void fetchLatest(since);
+      void fetchLatest({ afterIso: since, skipMarkRead });
     };
 
     channel
@@ -178,7 +211,7 @@ export function useIdeaChat(options: {
               return;
             }
           }
-          refreshTail();
+          refreshTail(false);
         },
       )
       .on(
@@ -190,7 +223,7 @@ export function useIdeaChat(options: {
           filter: `idea_id=eq.${ideaId}`,
         },
         () => {
-          refreshTail();
+          refreshTail(true);
         },
       )
       .on(
@@ -202,7 +235,7 @@ export function useIdeaChat(options: {
           filter: `id=eq.${ideaId}`,
         },
         () => {
-          onIdeaUpdated?.();
+          onIdeaUpdatedRef.current?.();
         },
       )
       .on(
@@ -214,7 +247,8 @@ export function useIdeaChat(options: {
           filter: `idea_id=eq.${ideaId}`,
         },
         () => {
-          refreshTail();
+          // Only refresh receipts; NEVER re-trigger markRead() (prevents infinite loop)
+          refreshTail(true);
         },
       )
       .on("broadcast", { event: "typing" }, ({ payload }) => {
@@ -231,7 +265,14 @@ export function useIdeaChat(options: {
 
         setTypingUsers((prev) => {
           if (prev.some((u) => u.userId === data.userId)) return prev;
-          return [...prev, { userId: data.userId, displayName: data.displayName, role: data.role }];
+          return [
+            ...prev,
+            {
+              userId: data.userId,
+              displayName: data.displayName,
+              role: data.role,
+            },
+          ];
         });
 
         const timer = setTimeout(() => {
@@ -245,7 +286,7 @@ export function useIdeaChat(options: {
           setConnectionStatus("connected");
           if (hadDroppedRef.current) {
             hadDroppedRef.current = false;
-            refreshTail();
+            refreshTail(false);
           }
         } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
           hadDroppedRef.current = true;
@@ -258,7 +299,7 @@ export function useIdeaChat(options: {
 
     const handleOnline = () => {
       setConnectionStatus("connected");
-      refreshTail();
+      refreshTail(false);
     };
     const handleOffline = () => {
       hadDroppedRef.current = true;
@@ -269,6 +310,7 @@ export function useIdeaChat(options: {
 
     return () => {
       active = false;
+      if (markReadTimerRef.current) clearTimeout(markReadTimerRef.current);
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
       for (const timer of typingTimersRef.current.values()) {
@@ -278,7 +320,7 @@ export function useIdeaChat(options: {
       void supabase.removeChannel(channel);
       channelRef.current = null;
     };
-  }, [currentUser, fetchLatest, ideaId, onIdeaUpdated]);
+  }, [currentUser, fetchLatest, ideaId]);
 
   const emitTyping = useCallback(
     (isTyping: boolean) => {
@@ -352,6 +394,7 @@ export function useIdeaChat(options: {
         if (!res.ok || !json.data?.message) {
           throw new Error(json.error?.message || "ส่งข้อความไม่สำเร็จ");
         }
+        lastMarkedMessageIdRef.current = json.data.message.id;
         setMessages((prev) =>
           reconcileMessages(prev, [
             { ...json.data!.message, deliveryState: "sent" },

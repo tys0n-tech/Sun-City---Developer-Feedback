@@ -162,6 +162,18 @@ export const adminCategorySchema = z.object({
   isActive: z.boolean().default(true),
 });
 
+export const adminUpdateCategorySchema = z.object({
+  name: z.string().trim().min(2).max(60).optional(),
+  description: z.string().trim().max(300).nullable().optional(),
+  color: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/, "สีต้องอยู่ในรูปแบบ Hex เช่น #007AFF")
+    .optional(),
+  icon: z.string().trim().min(1).max(40).optional(),
+  sortOrder: z.number().int().min(0).max(999).optional(),
+  isActive: z.boolean().optional(),
+});
+
 export const adminSettingsSchema = z.object({
   workspace_name: z.string().trim().min(2).max(100).optional(),
   admins_can_view_all_ideas: z.boolean().optional(),
@@ -178,7 +190,7 @@ export const adminSettingsSchema = z.object({
     .min(1024 * 1024)
     .max(4 * 1024 * 1024)
     .optional(),
-  max_file_size_mb: z.number().int().min(1).max(100).optional(),
+  max_file_size_mb: z.number().int().min(1).max(50).optional(),
   allowed_mime_types: z
     .array(z.enum(["image/jpeg", "image/png", "image/webp", "image/gif"]))
     .min(1)
