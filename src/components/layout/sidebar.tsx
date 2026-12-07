@@ -12,7 +12,6 @@ import {
   LogOut,
   Plus,
   Settings,
-  Sun,
   UserCircle,
   Users,
 } from "lucide-react";
@@ -89,8 +88,13 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <aside className="flex h-full w-[264px] flex-col border-r border-[#E5E5EA] apple-glass">
       <div className="flex items-center gap-3 px-5 py-5">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-[#007AFF] text-white shadow-[0_4px_12px_rgba(0,122,255,0.28)]">
-          <Sun className="h-5 w-5" />
+        <div className="h-10 w-10 shrink-0 overflow-hidden rounded-[12px] border border-[#E5E5EA] bg-black shadow-[0_3px_10px_rgba(0,0,0,0.1)]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/logo.jpg"
+            alt="Sun City RP"
+            className="h-full w-full object-cover"
+          />
         </div>
         <div className="min-w-0">
           <p className="truncate text-[15px] font-semibold tracking-[-0.02em] text-[#1D1D1F]">

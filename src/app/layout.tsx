@@ -24,6 +24,10 @@ export const metadata: Metadata = {
   },
   description:
     "ระบบบริหารจัดการไอเดีย ข้อเสนอแนะ แจ้งบั๊ก และสนทนาแบบ Real-time สำหรับทีม Admin และ Developer",
+  icons: {
+    icon: "/logo.jpg",
+    apple: "/logo.jpg",
+  },
 };
 
 export default function RootLayout({

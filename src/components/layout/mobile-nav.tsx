@@ -11,7 +11,6 @@ import {
   Lightbulb,
   Menu,
   Plus,
-  Sun,
   X,
 } from "lucide-react";
 import { useApp } from "@/components/providers/app-providers";
@@ -43,8 +42,13 @@ export function MobileNav() {
             <Menu className="h-5 w-5" />
           </button>
           <Link href="/dashboard" className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#007AFF] text-white">
-              <Sun className="h-4 w-4" />
+            <span className="h-8 w-8 overflow-hidden rounded-[9px] border border-[#E5E5EA] bg-black">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logo.jpg"
+                alt="Sun City RP"
+                className="h-full w-full object-cover"
+              />
             </span>
             <span className="text-sm font-semibold tracking-[-0.015em] text-[#1D1D1F]">
               Sun City

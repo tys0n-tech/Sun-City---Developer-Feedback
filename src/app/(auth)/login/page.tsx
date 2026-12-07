@@ -3,7 +3,7 @@
 import React, { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
-import { AlertCircle, Eye, EyeOff, Lock, Mail, ShieldCheck, Sun } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, Lock, Mail, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { sanitizeRedirectPath } from "@/lib/security/redirect";
 import { APP_BRAND_NAME } from "@/types/domain";
@@ -68,8 +68,13 @@ function LoginFormContent() {
         className="w-full max-w-[420px]"
       >
         <div className="mb-7 flex flex-col items-center text-center">
-          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-[18px] bg-[#007AFF] text-white shadow-[0_8px_24px_rgba(0,122,255,0.28)]">
-            <Sun className="h-7 w-7" />
+          <div className="mb-4 h-20 w-20 overflow-hidden rounded-[22px] border border-[#E5E5EA] bg-black shadow-[0_10px_28px_rgba(0,0,0,0.14)]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo.jpg"
+              alt={APP_BRAND_NAME}
+              className="h-full w-full object-cover"
+            />
           </div>
           <h1 className="text-[24px] font-semibold tracking-[-0.025em] text-[#1D1D1F]">
             {APP_BRAND_NAME}
