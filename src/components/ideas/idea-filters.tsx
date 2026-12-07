@@ -11,6 +11,7 @@ export interface IdeaFilterState {
   status: string;
   priority: string;
   developerId: string;
+  unread: boolean;
   sort: "latest" | "oldest" | "priority";
 }
 
@@ -34,7 +35,8 @@ export function IdeaFilters({
       filters.categoryId ||
       filters.status ||
       filters.priority ||
-      filters.developerId,
+      filters.developerId ||
+      filters.unread,
   );
 
   return (
@@ -129,6 +131,12 @@ export function IdeaFilters({
           className="apple-input h-9 px-3 text-xs"
         >
           <option value="">ทุกสถานะ</option>
+          <option value="submitted,under_review">
+            Pending Requests · รอตรวจสอบทั้งหมด
+          </option>
+          <option value="approved,in_progress">
+            In Progress · กำลังดำเนินการทั้งหมด
+          </option>
           {Object.entries(IDEA_STATUS_META).map(([slug, meta]) => (
             <option key={slug} value={slug}>
               {meta.label} · {meta.thaiLabel}
@@ -166,6 +174,17 @@ export function IdeaFilters({
           ))}
         </select>
 
+        {filters.unread && (
+          <button
+            type="button"
+            onClick={() => onChange({ ...filters, unread: false })}
+            className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-[#FF9500]/30 bg-[#FF9500]/10 px-2.5 text-xs font-medium text-[#B25000] hover:bg-[#FF9500]/15 cursor-pointer"
+          >
+            <span>มีข้อความยังไม่อ่าน</span>
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
+
         {hasActiveFilter && (
           <button
             type="button"
@@ -176,6 +195,7 @@ export function IdeaFilters({
                 status: "",
                 priority: "",
                 developerId: "",
+                unread: false,
                 sort: filters.sort,
               })
             }

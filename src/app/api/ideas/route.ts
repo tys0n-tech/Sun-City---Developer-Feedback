@@ -52,6 +52,7 @@ export async function GET(request: Request) {
       status: searchParams.get("status"),
       priority: searchParams.get("priority"),
       developerId: searchParams.get("developerId"),
+      unread: searchParams.get("unread"),
       sort: searchParams.get("sort"),
       scope: searchParams.get("scope"),
       userRole: user.role,
@@ -77,6 +78,41 @@ export async function GET(request: Request) {
       }
     }
 
+    let unreadIdeaIds: string[] | null = null;
+    if (spec.unreadOnly) {
+      const [msgsRes, receiptsRes] = await Promise.all([
+        admin
+          .from("messages")
+          .select("idea_id, sender_id, created_at")
+          .is("deleted_at", null)
+          .neq("sender_id", user.id)
+          .order("created_at", { ascending: false })
+          .limit(300),
+        admin
+          .from("read_receipts")
+          .select("idea_id, last_read_at")
+          .eq("user_id", user.id),
+      ]);
+      const receiptMap = new Map<string, number>();
+      for (const r of receiptsRes.data ?? []) {
+        receiptMap.set(r.idea_id, new Date(r.last_read_at).getTime());
+      }
+      const matched = new Set<string>();
+      for (const m of msgsRes.data ?? []) {
+        const lastRead = receiptMap.get(m.idea_id) ?? 0;
+        if (new Date(m.created_at).getTime() > lastRead) {
+          matched.add(m.idea_id);
+        }
+      }
+      unreadIdeaIds = Array.from(matched);
+      if (unreadIdeaIds.length === 0) {
+        return jsonOk({
+          ideas: [],
+          pagination: { page, limit, total: 0, totalPages: 1 },
+        });
+      }
+    }
+
     let query = admin
       .from("ideas")
       .select(
@@ -86,8 +122,13 @@ export async function GET(request: Request) {
 
     if (spec.createdByFilter) query = query.eq("created_by", spec.createdByFilter);
     if (spec.categoryId) query = query.eq("category_id", spec.categoryId);
-    if (spec.status) query = query.eq("status", spec.status);
+    if (spec.statuses.length === 1) {
+      query = query.eq("status", spec.statuses[0]);
+    } else if (spec.statuses.length > 1) {
+      query = query.in("status", spec.statuses);
+    }
     if (spec.priority) query = query.eq("priority", spec.priority);
+    if (unreadIdeaIds) query = query.in("id", unreadIdeaIds);
     if (spec.orSearchFilter) query = query.or(spec.orSearchFilter);
     if (developerIdeaIds) query = query.in("id", developerIdeaIds);
 

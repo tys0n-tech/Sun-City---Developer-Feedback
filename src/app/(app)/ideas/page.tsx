@@ -29,11 +29,14 @@ function IdeasExplorerContent() {
     status: searchParams.get("status") || "",
     priority: searchParams.get("priority") || "",
     developerId: searchParams.get("developerId") || "",
+    unread:
+      searchParams.get("unread") === "1" ||
+      searchParams.get("unread") === "true",
     sort: "latest",
   });
   const [viewMode, setViewMode] = useState<"card" | "list">("card");
   const [page, setPage] = useState(1);
-  const initialKey = `ideas:${filters.q}:${filters.categoryId}:${filters.status}:${filters.priority}:${filters.developerId}:${filters.sort}:1`;
+  const initialKey = `ideas:${filters.q}:${filters.categoryId}:${filters.status}:${filters.priority}:${filters.developerId}:${filters.unread ? "1" : ""}:${filters.sort}:1`;
   const cachedIdeas = getClientCache<{
     ideas: IdeaSummary[];
     pagination: { page: number; total: number; totalPages: number };
@@ -76,7 +79,7 @@ function IdeasExplorerContent() {
   }, []);
 
   const loadIdeas = useCallback(async () => {
-    const cacheKey = `ideas:${filters.q}:${filters.categoryId}:${filters.status}:${filters.priority}:${filters.developerId}:${filters.sort}:${page}`;
+    const cacheKey = `ideas:${filters.q}:${filters.categoryId}:${filters.status}:${filters.priority}:${filters.developerId}:${filters.unread ? "1" : ""}:${filters.sort}:${page}`;
     const hit = getClientCache<{
       ideas: IdeaSummary[];
       pagination: { page: number; total: number; totalPages: number };
@@ -96,6 +99,7 @@ function IdeasExplorerContent() {
       if (filters.status) qs.set("status", filters.status);
       if (filters.priority) qs.set("priority", filters.priority);
       if (filters.developerId) qs.set("developerId", filters.developerId);
+      if (filters.unread) qs.set("unread", "1");
       qs.set("sort", filters.sort);
       qs.set("page", String(page));
       qs.set("limit", "18");

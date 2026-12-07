@@ -6,6 +6,7 @@ import {
   AlertCircle,
   ArrowUpRight,
   CheckCircle2,
+  ClipboardCheck,
   Clock,
   Layers,
   MessageSquare,
@@ -31,6 +32,7 @@ interface DashboardPayload {
     totalIdeas: number;
     pendingRequests: number;
     inProgress: number;
+    pendingRecheck: number;
     completed: number;
     rejected: number;
     newMessages: number;
@@ -128,7 +130,7 @@ export default function DashboardPage() {
           value: data.stats.pendingRequests,
           icon: Clock,
           accent: "text-[#5856D6] bg-[#5856D6]/10",
-          href: "/ideas?status=submitted",
+          href: "/ideas?status=submitted,under_review",
         },
         {
           label: "In Progress",
@@ -136,11 +138,19 @@ export default function DashboardPage() {
           value: data.stats.inProgress,
           icon: Sparkles,
           accent: "text-[#007AFF] bg-[#007AFF]/10",
-          href: "/ideas?status=in_progress",
+          href: "/ideas?status=approved,in_progress",
         },
         {
-          label: "Completed",
-          sub: "เสร็จสมบูรณ์",
+          label: "Pending Re-check",
+          sub: "รอแอดมินรีเช็ค",
+          value: data.stats.pendingRecheck ?? 0,
+          icon: ClipboardCheck,
+          accent: "text-[#8944AB] bg-[#AF52DE]/12",
+          href: "/ideas?status=testing",
+        },
+        {
+          label: "Rechecked",
+          sub: "รีเช็คแล้ว",
           value: data.stats.completed,
           icon: CheckCircle2,
           accent: "text-[#34C759] bg-[#34C759]/12",
@@ -160,7 +170,7 @@ export default function DashboardPage() {
           value: data.stats.newMessages,
           icon: MessageSquare,
           accent: "text-[#FF9500] bg-[#FF9500]/12",
-          href: "/ideas",
+          href: "/ideas?unread=1",
         },
       ]
     : [];
@@ -212,15 +222,15 @@ export default function DashboardPage() {
         </Card>
       )}
 
-      {/* 6 Statistics Cards */}
+      {/* 7 Statistics Cards */}
       {loading ? (
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
-          {Array.from({ length: 6 }).map((_, idx) => (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
+          {Array.from({ length: 7 }).map((_, idx) => (
             <Skeleton key={idx} className="h-[118px] w-full rounded-[18px]" />
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
           {statCards.map((card) => {
             const Icon = card.icon;
             return (

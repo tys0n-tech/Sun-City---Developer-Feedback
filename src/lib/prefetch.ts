@@ -33,7 +33,7 @@ export function prefetchRouteData(href: string, role?: RoleSlug): void {
     void warmJson("dashboard", "/api/dashboard", (j) => j.data);
   } else if (href === "/ideas") {
     void warmJson(
-      "ideas::::::latest:1",
+      "ideas:::::::latest:1",
       "/api/ideas?sort=latest&page=1&limit=18",
       (j) => j.data,
     );

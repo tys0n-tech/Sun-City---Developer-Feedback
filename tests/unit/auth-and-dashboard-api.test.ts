@@ -28,7 +28,8 @@ describe("Task 6: Dashboard aggregation and auth/profile schemas", () => {
     expect(stats).toEqual({
       totalIdeas: 8,
       pendingRequests: 2, // submitted + under_review
-      inProgress: 3, // approved + in_progress + testing
+      inProgress: 2, // approved + in_progress
+      pendingRecheck: 1, // testing
       completed: 1,
       rejected: 1,
       newMessages: 2, // idea 1 (1 unread from other) + idea 2 (1 unread after last_read_at)

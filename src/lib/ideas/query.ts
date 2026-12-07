@@ -11,6 +11,7 @@ export interface IdeasFilterInput {
   status?: IdeaStatus | string | null;
   priority?: IdeaPriority | string | null;
   developerId?: string | null;
+  unread?: string | boolean | null;
   sort?: string | null;
   scope?: string | null;
   userRole: RoleSlug;
@@ -23,8 +24,10 @@ export interface IdeasFilterSpec {
   orSearchFilter: string | null;
   categoryId: string | null;
   status: string | null;
+  statuses: string[];
   priority: string | null;
   developerId: string | null;
+  unreadOnly: boolean;
   createdByFilter: string | null;
   sort: IdeaSortMode;
   scope: IdeaScopeMode;
@@ -53,13 +56,25 @@ export function buildIdeasFilterSpec(input: IdeasFilterInput): IdeasFilterSpec {
     developerId = input.userId;
   }
 
+  const rawStatus = input.status?.trim() || null;
+  const statuses = rawStatus
+    ? rawStatus
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
+  const unreadOnly =
+    input.unread === true || input.unread === "1" || input.unread === "true";
+
   return {
     escapedQuery,
     orSearchFilter,
     categoryId: input.categoryId?.trim() || null,
-    status: input.status?.trim() || null,
+    status: rawStatus,
+    statuses,
     priority: input.priority?.trim() || null,
     developerId,
+    unreadOnly,
     createdByFilter,
     sort,
     scope,

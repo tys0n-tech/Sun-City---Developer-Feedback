@@ -4,6 +4,7 @@ export interface DashboardStats {
   totalIdeas: number;
   pendingRequests: number;
   inProgress: number;
+  pendingRecheck: number;
   completed: number;
   rejected: number;
   newMessages: number;
@@ -23,18 +24,17 @@ export function computeDashboardStats(
   const accessibleIdeaIds = new Set(ideas.map((i) => i.id));
   let pendingRequests = 0;
   let inProgress = 0;
+  let pendingRecheck = 0;
   let completed = 0;
   let rejected = 0;
 
   for (const idea of ideas) {
     if (idea.status === "submitted" || idea.status === "under_review") {
       pendingRequests += 1;
-    } else if (
-      idea.status === "approved" ||
-      idea.status === "in_progress" ||
-      idea.status === "testing"
-    ) {
+    } else if (idea.status === "approved" || idea.status === "in_progress") {
       inProgress += 1;
+    } else if (idea.status === "testing") {
+      pendingRecheck += 1;
     } else if (idea.status === "completed") {
       completed += 1;
     } else if (idea.status === "rejected") {
@@ -56,6 +56,7 @@ export function computeDashboardStats(
     totalIdeas: ideas.length,
     pendingRequests,
     inProgress,
+    pendingRecheck,
     completed,
     rejected,
     newMessages,
