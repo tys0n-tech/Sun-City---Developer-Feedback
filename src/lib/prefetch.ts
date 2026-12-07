@@ -83,7 +83,11 @@ export function prefetchRouteData(href: string, role?: RoleSlug): void {
 
 export function prefetchIdea(id: string): void {
   if (!id) return;
-  void warmJson(`idea:${id}`, `/api/ideas/${id}`, (j) => j.data);
+  void warmJson(
+    `idea:${id}`,
+    `/api/ideas/${id}`,
+    (j) => (j.data as { idea?: unknown } | undefined)?.idea,
+  );
 }
 
 export function warmCoreCaches(role: RoleSlug): void {

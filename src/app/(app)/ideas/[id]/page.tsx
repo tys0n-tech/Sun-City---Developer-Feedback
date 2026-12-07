@@ -41,7 +41,11 @@ export default function IdeaDetailPage() {
   const { pushToast } = useToast();
   const ideaId = params.id;
 
-  const cachedIdea = getClientCache<IdeaDetail>(`idea:${ideaId}`);
+  const rawCached = getClientCache<IdeaDetail>(`idea:${ideaId}`);
+  const cachedIdea =
+    rawCached && typeof rawCached.id === "string" && Array.isArray(rawCached.attachments)
+      ? rawCached
+      : null;
   const [idea, setIdea] = useState<IdeaDetail | null>(cachedIdea);
   const [directoryUsers, setDirectoryUsers] = useState<UserStub[]>(
     () => getClientCache<UserStub[]>("directory:all") ?? [],
@@ -156,10 +160,11 @@ export default function IdeaDetailPage() {
     );
   }
 
-  const initialAttachments = idea.attachments.filter(
+  const attachmentsList = Array.isArray(idea.attachments) ? idea.attachments : [];
+  const initialAttachments = attachmentsList.filter(
     (a) => a.attachment_kind !== "resolution",
   );
-  const resolutionAttachments = idea.attachments.filter(
+  const resolutionAttachments = attachmentsList.filter(
     (a) => a.attachment_kind === "resolution",
   );
   const showDeveloperPanel = user ? canManageWorkflow(user.role) : false;

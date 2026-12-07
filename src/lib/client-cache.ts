@@ -5,7 +5,7 @@ interface CacheEntry<T> {
   updatedAt: number;
 }
 
-const STORAGE_PREFIX = "sc:cache:";
+const STORAGE_PREFIX = "sc:cache:v2:";
 const memoryCache = new Map<string, CacheEntry<unknown>>();
 
 function readFromSessionStorage<T>(
