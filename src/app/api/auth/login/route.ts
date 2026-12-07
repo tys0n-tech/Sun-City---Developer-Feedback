@@ -38,13 +38,23 @@ export async function POST(request: Request) {
     }
 
     const admin = createAdminSupabaseClient();
-    const { data: profileRow } = await admin
+    const { data: profileRow, error: profileErr } = await admin
       .from("users")
       .select(
         "id, email, username, display_name, avatar_url, is_active, must_change_password, suspended_at, last_seen_at, created_at, deleted_at, roles(slug)",
       )
       .eq("id", data.user.id)
-      .single();
+      .maybeSingle();
+
+    if (profileErr) {
+      console.error("[Login] Profile lookup failed:", profileErr);
+      await supabase.auth.signOut().catch(() => {});
+      throw new AppError(
+        "PROFILE_LOOKUP_FAILED",
+        `ไม่สามารถอ่านข้อมูลบัญชีจากฐานข้อมูลได้ (${profileErr.code ?? "DB_ERROR"}: ${profileErr.message})`,
+        500,
+      );
+    }
 
     if (!profileRow || !profileRow.is_active || profileRow.deleted_at) {
       await supabase.auth.signOut().catch(() => {});

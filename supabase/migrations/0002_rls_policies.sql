@@ -151,3 +151,12 @@ CREATE POLICY upload_sessions_select_own_policy ON public.upload_sessions
   FOR SELECT USING (
     user_id = auth.uid() AND public.current_user_role() IS NOT NULL
   );
+
+-- Explicit schema & table grants for Supabase service_role (server APIs) and authenticated (RLS SELECT + Realtime)
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO service_role;
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO service_role;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO authenticated;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO authenticated;
