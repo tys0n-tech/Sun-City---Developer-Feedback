@@ -10,24 +10,39 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { UserAvatar } from "@/components/ui/avatar";
 import { formatRelativeTimeTh } from "@/lib/format";
+import { getClientCache, setClientCache } from "@/lib/client-cache";
 import type { NotificationDTO } from "@/types/domain";
 
 export default function NotificationsPage() {
   const router = useRouter();
   const { refreshNotifications } = useApp();
   const [filter, setFilter] = useState<"all" | "unread">("all");
-  const [items, setItems] = useState<NotificationDTO[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState<NotificationDTO[]>(
+    () => getClientCache<NotificationDTO[]>("notifications:all") ?? [],
+  );
+  const [loading, setLoading] = useState(
+    () => !getClientCache<NotificationDTO[]>("notifications:all"),
+  );
   const [markingAll, setMarkingAll] = useState(false);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    const key = `notifications:${filter}`;
+    const hit = getClientCache<NotificationDTO[]>(key);
+    if (hit) {
+      setItems(hit);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     try {
       const res = await fetch(`/api/notifications?filter=${filter}&limit=80`);
       const json = (await res.json()) as {
         data?: { notifications: NotificationDTO[] };
       };
-      if (json.data?.notifications) setItems(json.data.notifications);
+      if (json.data?.notifications) {
+        setClientCache(key, json.data.notifications);
+        setItems(json.data.notifications);
+      }
     } finally {
       setLoading(false);
     }

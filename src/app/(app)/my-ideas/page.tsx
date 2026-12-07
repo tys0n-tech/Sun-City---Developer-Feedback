@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IdeaCard } from "@/components/ideas/idea-card";
 import { IdeaListRow } from "@/components/ideas/idea-list-row";
+import { getClientCache, setClientCache } from "@/lib/client-cache";
 import type { IdeaSummary } from "@/types/domain";
 
 export default function MyIdeasPage() {
@@ -19,15 +20,29 @@ export default function MyIdeasPage() {
 
   const [scope, setScope] = useState<"mine" | "assigned">("mine");
   const [viewMode, setViewMode] = useState<"card" | "list">("list");
-  const [ideas, setIdeas] = useState<IdeaSummary[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [ideas, setIdeas] = useState<IdeaSummary[]>(
+    () => getClientCache<IdeaSummary[]>("my-ideas:mine") ?? [],
+  );
+  const [loading, setLoading] = useState(
+    () => !getClientCache<IdeaSummary[]>("my-ideas:mine"),
+  );
 
   const load = useCallback(async () => {
-    setLoading(true);
+    const key = `my-ideas:${scope}`;
+    const hit = getClientCache<IdeaSummary[]>(key);
+    if (hit) {
+      setIdeas(hit);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     try {
       const res = await fetch(`/api/ideas?scope=${scope}&limit=50`);
       const json = (await res.json()) as { data?: { ideas: IdeaSummary[] } };
-      if (json.data?.ideas) setIdeas(json.data.ideas);
+      if (json.data?.ideas) {
+        setClientCache(key, json.data.ideas);
+        setIdeas(json.data.ideas);
+      }
     } finally {
       setLoading(false);
     }

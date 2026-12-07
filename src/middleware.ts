@@ -50,6 +50,17 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Fast-path Next.js client-side RSC prefetches & soft SPA navigations (0ms overhead);
+  // full document loads still run the complete server auth + suspension + role gate below,
+  // and every API call enforces requireAuth()/requireRole() independently.
+  if (
+    request.headers.get("next-router-prefetch") === "1" ||
+    request.headers.get("purpose") === "prefetch" ||
+    request.headers.get("rsc") === "1"
+  ) {
+    return NextResponse.next();
+  }
+
   let response = NextResponse.next({ request });
   const { supabaseUrl, supabaseAnonKey } = getPublicEnv();
 

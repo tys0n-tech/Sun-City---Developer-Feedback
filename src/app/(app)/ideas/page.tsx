@@ -15,6 +15,7 @@ import {
   IdeaFilters,
   type IdeaFilterState,
 } from "@/components/ideas/idea-filters";
+import { getClientCache, setClientCache } from "@/lib/client-cache";
 import type { CategoryRow } from "@/types/database";
 import type { IdeaSummary, UserStub } from "@/types/domain";
 
@@ -32,31 +33,61 @@ function IdeasExplorerContent() {
   });
   const [viewMode, setViewMode] = useState<"card" | "list">("card");
   const [page, setPage] = useState(1);
-  const [ideas, setIdeas] = useState<IdeaSummary[]>([]);
-  const [pagination, setPagination] = useState({
-    page: 1,
-    total: 0,
-    totalPages: 1,
-  });
-  const [categories, setCategories] = useState<Pick<CategoryRow, "id" | "name">[]>(
-    [],
+  const initialKey = `ideas:${filters.q}:${filters.categoryId}:${filters.status}:${filters.priority}:${filters.developerId}:${filters.sort}:1`;
+  const cachedIdeas = getClientCache<{
+    ideas: IdeaSummary[];
+    pagination: { page: number; total: number; totalPages: number };
+  }>(initialKey);
+  const [ideas, setIdeas] = useState<IdeaSummary[]>(cachedIdeas?.ideas ?? []);
+  const [pagination, setPagination] = useState(
+    cachedIdeas?.pagination ?? {
+      page: 1,
+      total: 0,
+      totalPages: 1,
+    },
   );
-  const [developers, setDevelopers] = useState<UserStub[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [categories, setCategories] = useState<Pick<CategoryRow, "id" | "name">[]>(
+    () => getClientCache<Pick<CategoryRow, "id" | "name">[]>("categories") ?? [],
+  );
+  const [developers, setDevelopers] = useState<UserStub[]>(
+    () => getClientCache<UserStub[]>("developers") ?? [],
+  );
+  const [loading, setLoading] = useState(!cachedIdeas);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    const cachedCats = getClientCache<Pick<CategoryRow, "id" | "name">[]>("categories");
+    const cachedDevs = getClientCache<UserStub[]>("developers");
+    if (cachedCats && cachedDevs) return;
+
     void Promise.all([
       fetch("/api/categories").then((r) => r.json()),
       fetch("/api/users/directory?role=developer").then((r) => r.json()),
     ]).then(([catJson, devJson]) => {
-      if (catJson.data?.categories) setCategories(catJson.data.categories);
-      if (devJson.data?.users) setDevelopers(devJson.data.users);
+      if (catJson.data?.categories) {
+        setCategories(catJson.data.categories);
+        setClientCache("categories", catJson.data.categories);
+      }
+      if (devJson.data?.users) {
+        setDevelopers(devJson.data.users);
+        setClientCache("developers", devJson.data.users);
+      }
     });
   }, []);
 
   const loadIdeas = useCallback(async () => {
-    setLoading(true);
+    const cacheKey = `ideas:${filters.q}:${filters.categoryId}:${filters.status}:${filters.priority}:${filters.developerId}:${filters.sort}:${page}`;
+    const hit = getClientCache<{
+      ideas: IdeaSummary[];
+      pagination: { page: number; total: number; totalPages: number };
+    }>(cacheKey);
+    if (hit) {
+      setIdeas(hit.ideas);
+      setPagination(hit.pagination);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     try {
       const qs = new URLSearchParams();
@@ -80,6 +111,7 @@ function IdeasExplorerContent() {
       if (!res.ok || !json.data) {
         throw new Error(json.error?.message || "ไม่สามารถโหลดรายการข้อเสนอได้");
       }
+      setClientCache(cacheKey, json.data);
       setIdeas(json.data.ideas);
       setPagination(json.data.pagination);
     } catch (err) {

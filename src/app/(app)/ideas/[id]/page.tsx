@@ -31,6 +31,7 @@ import {
   formatDateTimeTh,
   formatFileSize,
 } from "@/lib/format";
+import { getClientCache, setClientCache } from "@/lib/client-cache";
 import type { IdeaDetail, UserStub } from "@/types/domain";
 
 export default function IdeaDetailPage() {
@@ -40,9 +41,12 @@ export default function IdeaDetailPage() {
   const { pushToast } = useToast();
   const ideaId = params.id;
 
-  const [idea, setIdea] = useState<IdeaDetail | null>(null);
-  const [directoryUsers, setDirectoryUsers] = useState<UserStub[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cachedIdea = getClientCache<IdeaDetail>(`idea:${ideaId}`);
+  const [idea, setIdea] = useState<IdeaDetail | null>(cachedIdea);
+  const [directoryUsers, setDirectoryUsers] = useState<UserStub[]>(
+    () => getClientCache<UserStub[]>("directory:all") ?? [],
+  );
+  const [loading, setLoading] = useState(!cachedIdea);
   const [error, setError] = useState<string | null>(null);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -58,6 +62,7 @@ export default function IdeaDetailPage() {
       if (!res.ok || !json.data?.idea) {
         throw new Error(json.error?.message || "ไม่พบข้อเสนอนี้");
       }
+      setClientCache(`idea:${ideaId}`, json.data.idea);
       setIdea(json.data.idea);
       setError(null);
     } catch (err) {
@@ -69,11 +74,16 @@ export default function IdeaDetailPage() {
 
   useEffect(() => {
     void loadIdea();
-    void fetch("/api/users/directory")
-      .then((r) => r.json())
-      .then((j) => {
-        if (j.data?.users) setDirectoryUsers(j.data.users);
-      });
+    if (!getClientCache<UserStub[]>("directory:all")) {
+      void fetch("/api/users/directory")
+        .then((r) => r.json())
+        .then((j) => {
+          if (j.data?.users) {
+            setDirectoryUsers(j.data.users);
+            setClientCache("directory:all", j.data.users);
+          }
+        });
+    }
   }, [loadIdea]);
 
   const developers = useMemo(

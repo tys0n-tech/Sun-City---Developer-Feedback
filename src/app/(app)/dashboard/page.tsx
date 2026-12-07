@@ -21,6 +21,7 @@ import { CategoryPill, PriorityBadge, StatusBadge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { formatRelativeTimeTh } from "@/lib/format";
+import { getClientCache, setClientCache } from "@/lib/client-cache";
 import type { IdeaPriority, IdeaStatus } from "@/types/database";
 import { IDEA_STATUS_META } from "@/types/domain";
 
@@ -80,12 +81,13 @@ interface DashboardPayload {
 
 export default function DashboardPage() {
   const { user } = useApp();
-  const [data, setData] = useState<DashboardPayload | null>(null);
-  const [loading, setLoading] = useState(true);
+  const cachedInitial = getClientCache<DashboardPayload>("dashboard");
+  const [data, setData] = useState<DashboardPayload | null>(cachedInitial);
+  const [loading, setLoading] = useState(!cachedInitial);
   const [error, setError] = useState<string | null>(null);
 
-  const loadDashboard = useCallback(async () => {
-    setLoading(true);
+  const loadDashboard = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const res = await fetch("/api/dashboard");
@@ -96,6 +98,7 @@ export default function DashboardPage() {
       if (!res.ok || !json.data) {
         throw new Error(json.error?.message || "ไม่สามารถโหลดข้อมูล Dashboard ได้");
       }
+      setClientCache("dashboard", json.data);
       setData(json.data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "เกิดข้อผิดพลาด");
@@ -105,7 +108,8 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
-    void loadDashboard();
+    void loadDashboard(Boolean(cachedInitial));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadDashboard]);
 
   const statCards = data

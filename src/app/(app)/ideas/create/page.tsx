@@ -15,6 +15,7 @@ import {
 } from "@/components/upload/chunked-dropzone";
 import type { CategoryRow, IdeaPriority } from "@/types/database";
 import { IDEA_PRIORITY_META } from "@/types/domain";
+import { invalidateClientCache } from "@/lib/client-cache";
 
 export default function CreateIdeaPage() {
   const router = useRouter();
@@ -108,6 +109,9 @@ export default function CreateIdeaPage() {
         throw new Error(json.error?.message || "ไม่สามารถส่งข้อเสนอได้");
       }
 
+      invalidateClientCache("dashboard");
+      invalidateClientCache("ideas:");
+      invalidateClientCache("my-ideas:");
       pushToast({
         variant: "success",
         title: `ส่งข้อเสนอ ${json.data.idea_code} เรียบร้อยแล้ว`,
