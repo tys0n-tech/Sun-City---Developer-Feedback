@@ -4,6 +4,7 @@ import { checkRateLimit } from "@/lib/security/rate-limit";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { mapUserProfile } from "@/lib/auth/session";
+import { ensurePublicUserProfile } from "@/lib/auth/auto-provision";
 import { logActivity } from "@/lib/audit/logger";
 
 export async function POST(request: Request) {
@@ -38,7 +39,7 @@ export async function POST(request: Request) {
     }
 
     const admin = createAdminSupabaseClient();
-    const { data: profileRow, error: profileErr } = await admin
+    const { data: initialProfileRow, error: profileErr } = await admin
       .from("users")
       .select(
         "id, email, username, display_name, avatar_url, is_active, must_change_password, suspended_at, last_seen_at, created_at, deleted_at, roles(slug)",
@@ -54,6 +55,17 @@ export async function POST(request: Request) {
         `ไม่สามารถอ่านข้อมูลบัญชีจากฐานข้อมูลได้ (${profileErr.code ?? "DB_ERROR"}: ${profileErr.message})`,
         500,
       );
+    }
+
+    let profileRow: Parameters<typeof mapUserProfile>[0] | null =
+      (initialProfileRow as unknown as Parameters<typeof mapUserProfile>[0] | null) ??
+      null;
+    if (!profileRow) {
+      profileRow = await ensurePublicUserProfile(admin, {
+        id: data.user.id,
+        email: data.user.email,
+        user_metadata: data.user.user_metadata,
+      });
     }
 
     if (!profileRow || !profileRow.is_active || profileRow.deleted_at) {
