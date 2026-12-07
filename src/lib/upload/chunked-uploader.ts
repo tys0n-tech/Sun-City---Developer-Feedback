@@ -72,10 +72,28 @@ interface InitResponse {
   };
 }
 
+const EXT_MIME_MAP: Record<string, string> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  jfif: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  gif: "image/gif",
+};
+
+export function resolveFileMimeType(file: Pick<File, "name" | "type">): string {
+  const raw = (file.type || "").trim().toLowerCase();
+  if (raw === "image/jpg") return "image/jpeg";
+  if (raw && raw !== "application/octet-stream") return raw;
+  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+  return EXT_MIME_MAP[ext] ?? (raw || "application/octet-stream");
+}
+
 async function readImageDimensions(
   file: File,
+  mimeType: string,
 ): Promise<{ width: number | null; height: number | null }> {
-  if (typeof window === "undefined" || !file.type.startsWith("image/")) {
+  if (typeof window === "undefined" || !mimeType.startsWith("image/")) {
     return { width: null, height: null };
   }
   return new Promise((resolve) => {
@@ -113,6 +131,7 @@ export function uploadFileChunked(
   const run = async (): Promise<ChunkedUploadResult> => {
     const { file, context, ideaId, onProgress } = options;
     const totalBytes = file.size;
+    const resolvedMime = resolveFileMimeType(file);
 
     onProgress({
       uploadedBytes: 0,
@@ -123,14 +142,14 @@ export function uploadFileChunked(
       state: "initializing",
     });
 
-    const dims = await readImageDimensions(file);
+    const dims = await readImageDimensions(file, resolvedMime);
 
     const initRes = await fetch("/api/uploads/init", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         fileName: file.name,
-        mimeType: file.type || "application/octet-stream",
+        mimeType: resolvedMime,
         totalSize: totalBytes,
         context,
         ideaId: ideaId ?? null,
@@ -209,7 +228,7 @@ export function uploadFileChunked(
           metadata: {
             bucketName,
             objectName: storageKey,
-            contentType: file.type,
+            contentType: resolvedMime,
             cacheControl: "3600",
           },
           onError: (err) => {
@@ -427,7 +446,7 @@ export function uploadFileChunked(
       sessionId,
       provider,
       fileName: file.name,
-      mimeType: file.type,
+      mimeType: resolvedMime,
       totalSize: totalBytes,
       fallbackUsed,
     };

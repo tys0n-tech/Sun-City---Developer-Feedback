@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  resolveFileMimeType,
   uploadFileChunked,
   type ChunkedUploadHandle,
   type UploadTaskState,
@@ -48,7 +49,9 @@ export function ChunkedDropzone({
   onItemsChange: React.Dispatch<React.SetStateAction<UploadedAttachmentItem[]>>;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const dragDepthRef = useRef(0);
   const [dragging, setDragging] = useState(false);
+  const [dropNotice, setDropNotice] = useState<string | null>(null);
 
   const startUploadForItem = useCallback(
     (localId: string, file: File) => {
@@ -116,12 +119,34 @@ export function ChunkedDropzone({
 
   const enqueueFiles = useCallback(
     (fileList: FileList | File[]) => {
-      const incoming = Array.from(fileList).filter((f) =>
-        f.type.startsWith("image/"),
+      setDropNotice(null);
+      const rawFiles = Array.from(fileList);
+      if (rawFiles.length === 0) return;
+
+      const ALLOWED_MIMES = new Set([
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+        "image/gif",
+      ]);
+
+      const incoming = rawFiles.filter((f) =>
+        ALLOWED_MIMES.has(resolveFileMimeType(f)),
       );
-      if (incoming.length === 0) return;
+      if (incoming.length === 0) {
+        setDropNotice("รองรับเฉพาะไฟล์รูปภาพ JPEG, PNG, WebP หรือ GIF เท่านั้น");
+        return;
+      }
 
       const available = Math.max(0, maxFiles - items.length);
+      if (available === 0) {
+        setDropNotice(`แนบรูปภาพได้สูงสุด ${maxFiles} รูป`);
+        return;
+      }
+      if (incoming.length > available) {
+        setDropNotice(`แนบรูปภาพได้สูงสุด ${maxFiles} รูป (เลือกไว้ ${available} รูปแรก)`);
+      }
+
       const selected = incoming.slice(0, available);
       const newItems: UploadedAttachmentItem[] = selected.map((file) => ({
         localId: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
@@ -140,6 +165,24 @@ export function ChunkedDropzone({
     },
     [items.length, maxFiles, onItemsChange, startUploadForItem],
   );
+
+  const extractDroppedFiles = (dt: DataTransfer | null): File[] => {
+    if (!dt) return [];
+    if (dt.files && dt.files.length > 0) {
+      return Array.from(dt.files);
+    }
+    if (dt.items && dt.items.length > 0) {
+      const files: File[] = [];
+      for (const item of Array.from(dt.items)) {
+        if (item.kind === "file") {
+          const f = item.getAsFile();
+          if (f) files.push(f);
+        }
+      }
+      return files;
+    }
+    return [];
+  };
 
   const removeItem = (item: UploadedAttachmentItem) => {
     item.handle?.abort();
@@ -174,29 +217,68 @@ export function ChunkedDropzone({
   return (
     <div className="space-y-3">
       <div
-        onDragOver={(e) => {
+        role="button"
+        tabIndex={0}
+        onDragEnter={(e) => {
           e.preventDefault();
+          e.stopPropagation();
+          dragDepthRef.current += 1;
           setDragging(true);
         }}
-        onDragLeave={() => setDragging(false)}
+        onDragOver={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.dataTransfer) {
+            e.dataTransfer.dropEffect = "copy";
+          }
+          if (!dragging) setDragging(true);
+        }}
+        onDragLeave={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+          if (dragDepthRef.current === 0) {
+            setDragging(false);
+          }
+        }}
         onDrop={(e) => {
           e.preventDefault();
+          e.stopPropagation();
+          dragDepthRef.current = 0;
           setDragging(false);
-          if (e.dataTransfer.files?.length) {
-            enqueueFiles(e.dataTransfer.files);
+          const dropped = extractDroppedFiles(e.dataTransfer);
+          if (dropped.length > 0) {
+            enqueueFiles(dropped);
+          } else {
+            setDropNotice(
+              "ไม่พบไฟล์รูปภาพจากการลาก (หากลากจากหน้าเว็บ กรุณาคลิกขวาคัดลอกรูปแล้วกด Ctrl+V หรือบันทึกลงเครื่องก่อน)",
+            );
+          }
+        }}
+        onPaste={(e) => {
+          const pasted = extractDroppedFiles(e.clipboardData);
+          if (pasted.length > 0) {
+            e.preventDefault();
+            enqueueFiles(pasted);
+          }
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            inputRef.current?.click();
           }
         }}
         onClick={() => inputRef.current?.click()}
-        className={`group flex cursor-pointer flex-col items-center justify-center rounded-[16px] border-2 border-dashed transition-all duration-150 ${
+        className={`group flex cursor-pointer flex-col items-center justify-center rounded-[16px] border-2 border-dashed transition-all duration-150 outline-none focus-visible:border-[#007AFF] ${
           dragging
-            ? "border-[#007AFF] bg-[#007AFF]/[0.05]"
+            ? "border-[#007AFF] bg-[#007AFF]/[0.06] scale-[1.005]"
             : "border-[#D2D2D7] bg-[#F5F5F7]/50 hover:border-[#007AFF]/60 hover:bg-white"
         } ${compact ? "px-4 py-4" : "px-6 py-8"}`}
       >
         <input
           ref={inputRef}
           type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif"
+          accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif"
           multiple={maxFiles > 1}
           className="hidden"
           onChange={(e) => {
@@ -206,16 +288,23 @@ export function ChunkedDropzone({
             }
           }}
         />
-        <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-2xl bg-white text-[#007AFF] shadow-sm border border-[#E5E5EA] group-hover:scale-105 transition-transform">
+        <div className="pointer-events-none mb-2 flex h-10 w-10 items-center justify-center rounded-2xl bg-white text-[#007AFF] shadow-sm border border-[#E5E5EA] group-hover:scale-105 transition-transform">
           <UploadCloud className="h-5 w-5" />
         </div>
-        <p className="text-sm font-medium text-[#1D1D1F]">
-          ลากรูปภาพมาวาง หรือคลิกเพื่อเลือกไฟล์
+        <p className="pointer-events-none text-sm font-medium text-[#1D1D1F]">
+          {dragging ? "ปล่อยเพื่ออัปโหลดรูปภาพ" : "ลากรูปภาพมาวาง คลิกเลือกไฟล์ หรือ Ctrl+V"}
         </p>
-        <p className="mt-0.5 text-xs text-[#86868B]">
+        <p className="pointer-events-none mt-0.5 text-xs text-[#86868B]">
           รองรับ JPEG, PNG, WebP, GIF · หั่นไฟล์อัปโหลดอัตโนมัติ (สูงสุด {maxFiles} รูป)
         </p>
       </div>
+
+      {dropNotice && (
+        <p className="flex items-center gap-1.5 text-xs font-medium text-[#D70015]">
+          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+          <span>{dropNotice}</span>
+        </p>
+      )}
 
       {items.length > 0 && (
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
