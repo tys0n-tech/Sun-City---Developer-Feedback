@@ -42,6 +42,19 @@ export function mapUserProfile(row: RawUserWithRole): UserProfile {
   };
 }
 
+const profileCache = new Map<
+  string,
+  { profile: UserProfile; expiresAt: number }
+>();
+
+export function invalidateUserProfileCache(userId?: string): void {
+  if (userId) {
+    profileCache.delete(userId);
+  } else {
+    profileCache.clear();
+  }
+}
+
 export async function getOptionalSession(): Promise<{
   user: UserProfile;
   supabase: SupabaseClient;
@@ -54,6 +67,11 @@ export async function getOptionalSession(): Promise<{
 
   if (error || !authUser) return null;
 
+  const cached = profileCache.get(authUser.id);
+  if (cached && cached.expiresAt > Date.now()) {
+    return { user: cached.profile, supabase };
+  }
+
   const admin = createAdminSupabaseClient();
   const { data: profileRow, error: profileErr } = await admin
     .from("users")
@@ -64,10 +82,12 @@ export async function getOptionalSession(): Promise<{
     .single();
 
   if (profileErr || !profileRow) return null;
-  return {
-    user: mapUserProfile(profileRow as unknown as RawUserWithRole),
-    supabase,
-  };
+  const user = mapUserProfile(profileRow as unknown as RawUserWithRole);
+  profileCache.set(authUser.id, {
+    profile: user,
+    expiresAt: Date.now() + 5_000,
+  });
+  return { user, supabase };
 }
 
 export async function requireAuth(options?: {

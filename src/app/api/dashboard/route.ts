@@ -8,8 +8,10 @@ import type { IdeaStatus, RoleSlug } from "@/types/database";
 
 export async function GET() {
   try {
-    const { user } = await requireAuth();
-    const settings = await getSystemSettings();
+    const [{ user }, settings] = await Promise.all([
+      requireAuth(),
+      getSystemSettings(),
+    ]);
     const admin = createAdminSupabaseClient();
     const restrictToOwn =
       user.role === "admin" && !settings.admins_can_view_all_ideas;

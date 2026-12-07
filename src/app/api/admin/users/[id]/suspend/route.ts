@@ -1,4 +1,4 @@
-import { requireRole } from "@/lib/auth/session";
+import { invalidateUserProfileCache, requireRole } from "@/lib/auth/session";
 import { AppError, jsonError, jsonOk } from "@/lib/errors";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { logActivity } from "@/lib/audit/logger";
@@ -57,6 +57,8 @@ export async function POST(
     if (authErr) {
       throw new AppError("USER_SUSPEND_AUTH_FAILED", authErr.message, 500);
     }
+
+    invalidateUserProfileCache(id);
 
     await logActivity({
       actorId: actor.id,

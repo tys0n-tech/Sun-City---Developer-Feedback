@@ -27,7 +27,9 @@ export async function GET(request: Request) {
       throw new AppError("CATEGORIES_FETCH_FAILED", error.message, 500);
     }
 
-    return jsonOk({ categories: data ?? [] });
+    const res = jsonOk({ categories: data ?? [] });
+    res.headers.set("Cache-Control", "private, max-age=30, stale-while-revalidate=60");
+    return res;
   } catch (err) {
     return jsonError(err);
   }

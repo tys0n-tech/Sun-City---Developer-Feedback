@@ -1,4 +1,4 @@
-import { mapUserProfile, requireRole } from "@/lib/auth/session";
+import { invalidateUserProfileCache, mapUserProfile, requireRole } from "@/lib/auth/session";
 import { AppError, jsonError, jsonOk } from "@/lib/errors";
 import { adminUpdateUserSchema } from "@/lib/validation/schemas";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -159,6 +159,8 @@ export async function DELETE(
         500,
       );
     }
+
+    invalidateUserProfileCache(id);
 
     await logActivity({
       actorId: actor.id,

@@ -38,8 +38,10 @@ function mapUserStub(raw: unknown) {
 
 export async function GET(request: Request) {
   try {
-    const { user } = await requireAuth();
-    const settings = await getSystemSettings();
+    const [{ user }, settings] = await Promise.all([
+      requireAuth(),
+      getSystemSettings(),
+    ]);
     const { searchParams } = new URL(request.url);
     const page = Math.max(1, Number(searchParams.get("page") || 1));
     const limit = Math.min(50, Math.max(1, Number(searchParams.get("limit") || 20)));

@@ -1,4 +1,4 @@
-import { mapUserProfile, requireAuth } from "@/lib/auth/session";
+import { invalidateUserProfileCache, mapUserProfile, requireAuth } from "@/lib/auth/session";
 import { AppError, jsonError, jsonOk } from "@/lib/errors";
 import { updateProfileSchema } from "@/lib/validation/schemas";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -65,6 +65,7 @@ export async function PATCH(request: Request) {
       );
     }
 
+    invalidateUserProfileCache(user.id);
     await logActivity({
       actorId: user.id,
       action: "user_updated",

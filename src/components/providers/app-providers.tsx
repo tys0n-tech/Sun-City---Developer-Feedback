@@ -43,12 +43,22 @@ const AppContext = createContext<AppContextValue>({
   logout: async () => {},
 });
 
-export function AppProviders({ children }: { children: React.ReactNode }) {
+export function AppProviders({
+  children,
+  initialUser = null,
+  initialSettings = null,
+}: {
+  children: React.ReactNode;
+  initialUser?: UserProfile | null;
+  initialSettings?: PublicSystemSettings | null;
+}) {
   const router = useRouter();
   const { pushToast } = useToast();
-  const [user, setUser] = useState<UserProfile | null>(null);
-  const [settings, setSettings] = useState<PublicSystemSettings | null>(null);
-  const [loadingSession, setLoadingSession] = useState(true);
+  const [user, setUser] = useState<UserProfile | null>(initialUser);
+  const [settings, setSettings] = useState<PublicSystemSettings | null>(
+    initialSettings,
+  );
+  const [loadingSession, setLoadingSession] = useState(!initialUser);
 
   const refreshSession = useCallback(async () => {
     try {
@@ -72,8 +82,10 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   }, [router]);
 
   useEffect(() => {
-    void refreshSession();
-  }, [refreshSession]);
+    if (!initialUser) {
+      void refreshSession();
+    }
+  }, [initialUser, refreshSession]);
 
   const onlineUserIds = usePresence(user);
 

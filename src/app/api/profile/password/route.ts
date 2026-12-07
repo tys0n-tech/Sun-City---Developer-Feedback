@@ -1,4 +1,4 @@
-import { requireAuth } from "@/lib/auth/session";
+import { invalidateUserProfileCache, requireAuth } from "@/lib/auth/session";
 import { AppError, jsonError, jsonOk } from "@/lib/errors";
 import { changePasswordSchema } from "@/lib/validation/schemas";
 import { checkRateLimit } from "@/lib/security/rate-limit";
@@ -76,6 +76,7 @@ export async function POST(request: Request) {
       );
     }
 
+    invalidateUserProfileCache(user.id);
     await logActivity({
       actorId: user.id,
       action: "password_changed",

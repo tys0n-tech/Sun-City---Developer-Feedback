@@ -89,12 +89,18 @@ function IdeasExplorerContent() {
     }
   }, [filters, page]);
 
+  const isFirstLoadRef = React.useRef(true);
   useEffect(() => {
+    if (isFirstLoadRef.current) {
+      isFirstLoadRef.current = false;
+      void loadIdeas();
+      return;
+    }
     const t = setTimeout(() => {
       void loadIdeas();
-    }, 180);
+    }, filters.q ? 180 : 0);
     return () => clearTimeout(t);
-  }, [loadIdeas]);
+  }, [filters.q, loadIdeas]);
 
   return (
     <div className="space-y-6">

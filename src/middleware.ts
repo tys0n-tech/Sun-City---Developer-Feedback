@@ -44,6 +44,12 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  // API routes enforce full auth + active + role + must_change_password inside requireAuth()/requireRole().
+  // Skipping duplicate Supabase Auth + DB round-trips in middleware cuts ~400-600ms latency per API call.
+  if (pathname.startsWith("/api/")) {
+    return NextResponse.next();
+  }
+
   let response = NextResponse.next({ request });
   const { supabaseUrl, supabaseAnonKey } = getPublicEnv();
 

@@ -42,7 +42,9 @@ export async function GET(request: Request) {
         return u.role === roleFilter;
       });
 
-    return jsonOk({ users });
+    const res = jsonOk({ users });
+    res.headers.set("Cache-Control", "private, max-age=30, stale-while-revalidate=60");
+    return res;
   } catch (err) {
     return jsonError(err);
   }
