@@ -58,6 +58,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <Link
         key={item.href}
         href={item.href}
+        prefetch={true}
         onClick={onNavigate}
         onMouseEnter={() => prefetchRouteData(item.href, user.role)}
         onFocus={() => prefetchRouteData(item.href, user.role)}
@@ -112,6 +113,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <div className="px-4 pb-3">
         <Link
           href="/ideas/create"
+          prefetch={true}
           onClick={onNavigate}
           className="flex h-10 w-full items-center justify-center gap-2 rounded-[12px] bg-[#007AFF] text-sm font-medium text-white shadow-[0_2px_8px_rgba(0,122,255,0.24)] hover:bg-[#0066D6] active:scale-[0.985] transition-all"
         >

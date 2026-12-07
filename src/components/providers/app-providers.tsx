@@ -12,6 +12,7 @@ import { usePresence } from "@/hooks/use-presence";
 import { useNotifications } from "@/hooks/use-notifications";
 import { useToast } from "@/components/ui/toast";
 import { warmCoreCaches } from "@/lib/prefetch";
+import { invalidateClientCache } from "@/lib/client-cache";
 import {
   APP_BRAND_NAME,
   type PublicSystemSettings,
@@ -44,6 +45,59 @@ const AppContext = createContext<AppContextValue>({
   logout: async () => {},
 });
 
+const SESSION_STORAGE_KEY = "sc:session:v1";
+const SESSION_TTL_MS = 10 * 60 * 1000;
+
+interface CachedSession {
+  user: UserProfile;
+  settings: PublicSystemSettings | null;
+  updatedAt: number;
+}
+
+function readCachedSession(): CachedSession | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CachedSession;
+    if (
+      !parsed?.user ||
+      typeof parsed.updatedAt !== "number" ||
+      Date.now() - parsed.updatedAt > SESSION_TTL_MS
+    ) {
+      window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedSession(
+  user: UserProfile,
+  settings: PublicSystemSettings | null,
+): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(
+      SESSION_STORAGE_KEY,
+      JSON.stringify({ user, settings, updatedAt: Date.now() }),
+    );
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function clearCachedSession(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
 export function AppProviders({
   children,
   initialUser = null,
@@ -65,6 +119,8 @@ export function AppProviders({
     try {
       const res = await fetch("/api/auth/me");
       if (res.status === 401 || res.status === 403) {
+        clearCachedSession();
+        invalidateClientCache();
         setUser(null);
         router.replace("/login");
         return;
@@ -76,6 +132,7 @@ export function AppProviders({
       if (json.data) {
         setUser(json.data.user);
         setSettings(json.data.settings);
+        writeCachedSession(json.data.user, json.data.settings);
       }
     } finally {
       setLoadingSession(false);
@@ -83,10 +140,18 @@ export function AppProviders({
   }, [router]);
 
   useEffect(() => {
-    if (!initialUser) {
-      void refreshSession();
+    if (initialUser) {
+      writeCachedSession(initialUser, initialSettings);
+      return;
     }
-  }, [initialUser, refreshSession]);
+    const cached = readCachedSession();
+    if (cached) {
+      setUser(cached.user);
+      setSettings(cached.settings);
+      setLoadingSession(false);
+    }
+    void refreshSession();
+  }, [initialSettings, initialUser, refreshSession]);
 
   useEffect(() => {
     if (user?.role) {
@@ -114,6 +179,8 @@ export function AppProviders({
   );
 
   const logout = useCallback(async () => {
+    clearCachedSession();
+    invalidateClientCache();
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     setUser(null);
     router.replace("/login");

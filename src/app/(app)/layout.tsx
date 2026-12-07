@@ -1,28 +1,19 @@
 import React from "react";
-import { redirect } from "next/navigation";
-import { getOptionalSession } from "@/lib/auth/session";
-import { getPublicSystemSettings } from "@/lib/settings/service";
 import { AppProviders } from "@/components/providers/app-providers";
 import { AppShell } from "@/components/layout/app-shell";
 
-export const dynamic = "force-dynamic";
-
-export default async function AuthenticatedAppLayout({
+// Keeping the app shell layout static allows Next.js to prerender and CDN-cache
+// all client pages under /(app)/* so sidebar/menu navigation switches in ~0ms
+// with zero Vercel serverless RSC round-trips. Auth, suspension, forced password
+// change, and /admin role gates are enforced in middleware.ts on document loads
+// and in every /api/* route via requireAuth()/requireRole().
+export default function AuthenticatedAppLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const [session, settings] = await Promise.all([
-    getOptionalSession().catch(() => null),
-    getPublicSystemSettings().catch(() => null),
-  ]);
-
-  if (!session || !session.user.is_active || session.user.deleted_at) {
-    redirect("/login");
-  }
-
   return (
-    <AppProviders initialUser={session.user} initialSettings={settings}>
+    <AppProviders>
       <AppShell>{children}</AppShell>
     </AppProviders>
   );

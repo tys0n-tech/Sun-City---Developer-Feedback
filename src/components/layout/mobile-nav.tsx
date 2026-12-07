@@ -41,7 +41,7 @@ export function MobileNav() {
           >
             <Menu className="h-5 w-5" />
           </button>
-          <Link href="/dashboard" className="flex items-center gap-2">
+          <Link href="/dashboard" prefetch={true} className="flex items-center gap-2">
             <span className="h-8 w-8 overflow-hidden rounded-[9px] border border-[#E5E5EA] bg-black">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -57,6 +57,7 @@ export function MobileNav() {
         </div>
         <Link
           href="/ideas/create"
+          prefetch={true}
           className="inline-flex h-8 items-center gap-1 rounded-[10px] bg-[#007AFF] px-3 text-xs font-medium text-white"
         >
           <Plus className="h-3.5 w-3.5" /> สร้างใหม่
@@ -104,6 +105,7 @@ export function MobileNav() {
             <Link
               key={item.href}
               href={item.href}
+              prefetch={true}
               className={cn(
                 "relative flex flex-col items-center gap-0.5 rounded-xl px-3 py-1 text-[11px] font-medium",
                 active ? "text-[#007AFF]" : "text-[#86868B]",

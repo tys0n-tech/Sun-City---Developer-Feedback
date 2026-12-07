@@ -81,6 +81,11 @@ export function prefetchRouteData(href: string, role?: RoleSlug): void {
   }
 }
 
+export function prefetchIdea(id: string): void {
+  if (!id) return;
+  void warmJson(`idea:${id}`, `/api/ideas/${id}`, (j) => j.data);
+}
+
 export function warmCoreCaches(role: RoleSlug): void {
   if (typeof window === "undefined") return;
   const run = () => {
@@ -90,11 +95,13 @@ export function warmCoreCaches(role: RoleSlug): void {
     prefetchRouteData("/notifications", role);
     if (role === "super_admin") {
       prefetchRouteData("/admin/users", role);
+      prefetchRouteData("/admin/settings", role);
+      prefetchRouteData("/admin/activity-logs", role);
     }
   };
   if ("requestIdleCallback" in window) {
-    window.requestIdleCallback(run, { timeout: 600 });
+    window.requestIdleCallback(run, { timeout: 200 });
   } else {
-    setTimeout(run, 120);
+    setTimeout(run, 50);
   }
 }

@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { CategoryPill, PriorityBadge, StatusBadge } from "@/components/ui/badge";
 import { UserAvatar } from "@/components/ui/avatar";
 import { formatAuthorName, formatRelativeTimeTh } from "@/lib/format";
+import { prefetchIdea } from "@/lib/prefetch";
 import type { IdeaSummary } from "@/types/domain";
 
 export function IdeaCard({
@@ -17,7 +18,12 @@ export function IdeaCard({
   onlineUserIds?: Set<string>;
 }) {
   return (
-    <Link href={`/ideas/${idea.id}`} className="block h-full">
+    <Link
+      href={`/ideas/${idea.id}`}
+      prefetch={true}
+      onMouseEnter={() => prefetchIdea(idea.id)}
+      className="block h-full"
+    >
       <Card
         interactive
         className="flex h-full flex-col justify-between p-5"
