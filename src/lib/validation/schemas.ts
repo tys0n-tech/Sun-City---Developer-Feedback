@@ -70,6 +70,7 @@ export const updateAssignmentsSchema = z.object({
 export const updateResolutionSchema = z.object({
   resolutionNotes: z.string().trim().max(10_000).default(""),
   uploadSessionIds: z.array(z.string().uuid()).max(10).default([]),
+  submitForRecheck: z.boolean().optional().default(false),
 });
 
 export const createMessageSchema = z

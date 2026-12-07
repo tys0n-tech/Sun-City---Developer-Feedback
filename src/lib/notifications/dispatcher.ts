@@ -23,7 +23,9 @@ export interface DispatchInput {
   event: "new_idea" | "message" | "status_changed" | "assigned";
   messageId?: string | null;
   messagePreview?: string;
+  previousStatus?: IdeaStatus;
   newStatus?: IdeaStatus;
+  statusNote?: string | null;
   assignedDeveloperIds?: string[];
   newlyAssignedIds?: string[];
   participantIds?: string[];
@@ -69,18 +71,71 @@ export function buildNotificationPayloads(
   }
 
   if (input.event === "status_changed" && input.newStatus) {
-    const statusLabel = IDEA_STATUS_META[input.newStatus]?.label ?? input.newStatus;
+    const statusMeta = IDEA_STATUS_META[input.newStatus];
+    const statusLabel = statusMeta?.thaiLabel ?? statusMeta?.label ?? input.newStatus;
     const targets = new Set<string>([
       input.ideaCreatorId,
       ...(input.assignedDeveloperIds ?? []),
     ]);
-    for (const targetId of targets) {
+
+    if (input.newStatus === "testing") {
+      // High-priority re-check request back to the Admin who created the report
       add(
-        targetId,
+        input.ideaCreatorId,
         "status_changed",
-        `อัปเดตสถานะ ${input.ideaCode}`,
-        `${input.actorName} เปลี่ยนสถานะ "${input.ideaTitle}" เป็น ${statusLabel}`,
+        `ส่งกลับให้รีเช็ค ${input.ideaCode}`,
+        `${input.actorName} แก้ไข "${input.ideaTitle}" เสร็จแล้ว กรุณาตรวจสอบและกดปิดรีพอร์ต`,
+        true,
       );
+      for (const devId of input.assignedDeveloperIds ?? []) {
+        add(
+          devId,
+          "status_changed",
+          `อัปเดตสถานะ ${input.ideaCode}`,
+          `${input.actorName} ส่ง "${input.ideaTitle}" กลับให้ผู้แจ้งรีเช็คแล้ว`,
+        );
+      }
+    } else if (input.newStatus === "completed") {
+      for (const targetId of targets) {
+        add(
+          targetId,
+          "status_changed",
+          `ปิดรีพอร์ตแล้ว ${input.ideaCode}`,
+          `${input.actorName} ยืนยันการแก้ไขและปิดรีพอร์ต "${input.ideaTitle}" เรียบร้อยแล้ว`,
+          true,
+        );
+      }
+    } else if (
+      input.previousStatus === "testing" &&
+      input.newStatus === "in_progress"
+    ) {
+      const reason = input.statusNote?.trim()
+        ? `: ${input.statusNote.trim()}`
+        : "";
+      for (const devId of input.assignedDeveloperIds ?? []) {
+        add(
+          devId,
+          "status_changed",
+          `ส่งกลับแก้ไขเพิ่มเติม ${input.ideaCode}`,
+          `${input.actorName} รีเช็ค "${input.ideaTitle}" แล้วขอให้แก้ไขเพิ่มเติม${reason}`,
+          true,
+        );
+      }
+      add(
+        input.ideaCreatorId,
+        "status_changed",
+        `ส่งกลับแก้ไขเพิ่มเติม ${input.ideaCode}`,
+        `${input.actorName} ส่ง "${input.ideaTitle}" กลับให้ทีม Dev แก้ไขเพิ่มเติม${reason}`,
+      );
+    } else {
+      for (const targetId of targets) {
+        add(
+          targetId,
+          "status_changed",
+          `อัปเดตสถานะ ${input.ideaCode}`,
+          `${input.actorName} เปลี่ยนสถานะ "${input.ideaTitle}" เป็น ${statusLabel}`,
+        );
+      }
     }
   }
 

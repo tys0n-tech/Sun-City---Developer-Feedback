@@ -3,7 +3,9 @@ import { AppError, jsonError, jsonOk } from "@/lib/errors";
 import { updateResolutionSchema } from "@/lib/validation/schemas";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { formatIdeaCode } from "@/lib/format";
+import { dispatchNotifications } from "@/lib/notifications/dispatcher";
 import { logActivity } from "@/lib/audit/logger";
+import type { IdeaStatus } from "@/types/database";
 
 export async function PATCH(
   request: Request,
@@ -18,7 +20,7 @@ export async function PATCH(
     const admin = createAdminSupabaseClient();
     const { data: idea } = await admin
       .from("ideas")
-      .select("id, idea_number")
+      .select("id, idea_number, title, status, created_by")
       .eq("id", id)
       .is("deleted_at", null)
       .maybeSingle();
@@ -27,9 +29,18 @@ export async function PATCH(
       throw new AppError("IDEA_NOT_FOUND", "ไม่พบข้อเสนอนี้", 404);
     }
 
+    const fromStatus = idea.status as IdeaStatus;
+    const shouldMoveToRecheck =
+      Boolean(input.submitForRecheck) &&
+      fromStatus !== "testing" &&
+      fromStatus !== "completed";
+
     const { error } = await admin
       .from("ideas")
-      .update({ resolution_notes: input.resolutionNotes || null })
+      .update({
+        resolution_notes: input.resolutionNotes || null,
+        ...(shouldMoveToRecheck ? { status: "testing" } : {}),
+      })
       .eq("id", id);
 
     if (error) {
@@ -71,20 +82,55 @@ export async function PATCH(
       }
     }
 
+    const ideaCode = formatIdeaCode(idea.idea_number);
+
+    if (shouldMoveToRecheck) {
+      await admin.from("idea_status_history").insert({
+        idea_id: id,
+        from_status: fromStatus,
+        to_status: "testing",
+        changed_by: user.id,
+        note: input.resolutionNotes?.trim()
+          ? `ส่งกลับให้ผู้แจ้งรีเช็ค: ${input.resolutionNotes.trim().slice(0, 400)}`
+          : "ส่งกลับให้ผู้แจ้งรีเช็คผลการแก้ไข",
+      });
+
+      const { data: assignments } = await admin
+        .from("idea_assignments")
+        .select("developer_id")
+        .eq("idea_id", id)
+        .eq("is_active", true);
+
+      await dispatchNotifications({
+        actorId: user.id,
+        actorName: user.display_name,
+        actorRole: user.role,
+        ideaId: id,
+        ideaCode,
+        ideaTitle: idea.title,
+        ideaCreatorId: idea.created_by,
+        event: "status_changed",
+        previousStatus: fromStatus,
+        newStatus: "testing",
+        assignedDeveloperIds: (assignments ?? []).map((a) => a.developer_id),
+      });
+    }
+
     await logActivity({
       actorId: user.id,
       action: "edit_idea",
       targetType: "idea",
       targetId: id,
       metadata: {
-        ideaCode: formatIdeaCode(idea.idea_number),
+        ideaCode,
         resolutionUpdated: true,
         attachmentsAdded: input.uploadSessionIds.length,
+        submittedForRecheck: shouldMoveToRecheck,
       },
       request,
     });
 
-    return jsonOk({ ok: true });
+    return jsonOk({ ok: true, submittedForRecheck: shouldMoveToRecheck });
   } catch (err) {
     return jsonError(err);
   }

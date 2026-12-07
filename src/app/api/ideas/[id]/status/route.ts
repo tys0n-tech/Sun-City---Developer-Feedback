@@ -1,6 +1,7 @@
-import { requireRole } from "@/lib/auth/session";
+import { requireAuth } from "@/lib/auth/session";
 import { AppError, jsonError, jsonOk } from "@/lib/errors";
 import { changeStatusSchema } from "@/lib/validation/schemas";
+import { evaluateStatusTransition } from "@/lib/security/rbac";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { formatIdeaCode } from "@/lib/format";
 import { dispatchNotifications } from "@/lib/notifications/dispatcher";
@@ -12,7 +13,7 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    const { user } = await requireRole(["developer", "super_admin"]);
+    const { user } = await requireAuth();
     const { id } = await context.params;
     const body = await request.json();
     const { status, note } = changeStatusSchema.parse(body);
@@ -30,6 +31,22 @@ export async function PATCH(
     }
 
     const fromStatus = idea.status as IdeaStatus;
+    const check = evaluateStatusTransition({
+      role: user.role,
+      userId: user.id,
+      ideaCreatedBy: idea.created_by,
+      fromStatus,
+      toStatus: status,
+      note,
+    });
+    if (!check.allowed) {
+      throw new AppError(
+        check.code ?? "FORBIDDEN",
+        check.message ?? "ไม่มีสิทธิ์เปลี่ยนสถานะข้อเสนอนี้",
+        check.httpStatus ?? 403,
+      );
+    }
+
     if (fromStatus === status && !note) {
       return jsonOk({ status });
     }
@@ -57,6 +74,26 @@ export async function PATCH(
       .eq("idea_id", id)
       .eq("is_active", true);
 
+    const assignedIds = new Set<string>(
+      (assignments ?? []).map((a) => a.developer_id),
+    );
+
+    // When creator sends back from "testing" -> "in_progress" or closes "testing" -> "completed",
+    // also notify whoever moved it to "testing" in case they weren't explicitly assigned.
+    if (fromStatus === "testing" && (status === "in_progress" || status === "completed")) {
+      const { data: lastTesting } = await admin
+        .from("idea_status_history")
+        .select("changed_by")
+        .eq("idea_id", id)
+        .eq("to_status", "testing")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (lastTesting?.changed_by) {
+        assignedIds.add(lastTesting.changed_by);
+      }
+    }
+
     const ideaCode = formatIdeaCode(idea.idea_number);
     await dispatchNotifications({
       actorId: user.id,
@@ -67,8 +104,10 @@ export async function PATCH(
       ideaTitle: idea.title,
       ideaCreatorId: idea.created_by,
       event: "status_changed",
+      previousStatus: fromStatus,
       newStatus: status,
-      assignedDeveloperIds: (assignments ?? []).map((a) => a.developer_id),
+      statusNote: note?.trim() || null,
+      assignedDeveloperIds: Array.from(assignedIds),
     });
 
     await logActivity({

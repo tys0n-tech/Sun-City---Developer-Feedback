@@ -23,6 +23,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ImageLightbox, type LightboxImage } from "@/components/ui/lightbox";
 import { useToast } from "@/components/ui/toast";
 import { IdeaChatPanel } from "@/components/chat/idea-chat-panel";
+import { AdminRecheckCard } from "@/components/ideas/admin-recheck-card";
 import { DeveloperTriagePanel } from "@/components/ideas/developer-triage-panel";
 import { StatusHistoryList } from "@/components/ideas/status-history-list";
 import { canDeleteIdea, canManageWorkflow } from "@/lib/security/rbac";
@@ -191,6 +192,10 @@ export default function IdeaDetailPage() {
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         {/* Left column: Idea details, attachments, dev controls, status history */}
         <div className="space-y-6 xl:col-span-7">
+          {idea.status === "testing" && (
+            <AdminRecheckCard idea={idea} onUpdated={loadIdea} />
+          )}
+
           <Card className="p-6 space-y-5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-lg bg-[#F5F5F7] px-2.5 py-1 font-mono text-xs font-semibold text-[#1D1D1F]">
