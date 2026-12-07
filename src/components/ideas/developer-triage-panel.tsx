@@ -204,15 +204,21 @@ export function DeveloperTriagePanel({
         </Button>
       </div>
 
-      {/* Developer assignment */}
+      {/* Assignee selection (all active members) */}
       <div className="space-y-2.5 border-t border-[#F2F2F7] pt-5">
         <label className="flex items-center gap-1.5 text-xs font-semibold text-[#1D1D1F]">
           <UserCheck className="h-3.5 w-3.5 text-[#007AFF]" />
-          มอบหมาย Developer ผู้รับผิดชอบ
+          มอบหมายผู้รับผิดชอบ
         </label>
         <div className="flex flex-wrap gap-2">
           {developers.map((dev) => {
             const active = selectedDevIds.includes(dev.id);
+            const roleLabel =
+              dev.role === "super_admin"
+                ? "Super Admin"
+                : dev.role === "developer"
+                  ? "Dev"
+                  : "Admin";
             return (
               <button
                 key={dev.id}
@@ -225,7 +231,14 @@ export function DeveloperTriagePanel({
                 }`}
               >
                 {active && <Check className="h-3 w-3" />}
-                {dev.display_name}
+                <span>{dev.display_name}</span>
+                <span
+                  className={`text-[10px] font-normal ${
+                    active ? "text-[#007AFF]/80" : "text-[#86868B]"
+                  }`}
+                >
+                  ({roleLabel})
+                </span>
               </button>
             );
           })}

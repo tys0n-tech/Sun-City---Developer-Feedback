@@ -50,19 +50,19 @@ function IdeasExplorerContent() {
     () => getClientCache<Pick<CategoryRow, "id" | "name">[]>("categories") ?? [],
   );
   const [developers, setDevelopers] = useState<UserStub[]>(
-    () => getClientCache<UserStub[]>("developers") ?? [],
+    () => getClientCache<UserStub[]>("directory:all") ?? [],
   );
   const [loading, setLoading] = useState(!cachedIdeas);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const cachedCats = getClientCache<Pick<CategoryRow, "id" | "name">[]>("categories");
-    const cachedDevs = getClientCache<UserStub[]>("developers");
+    const cachedDevs = getClientCache<UserStub[]>("directory:all");
     if (cachedCats && cachedDevs) return;
 
     void Promise.all([
       fetch("/api/categories").then((r) => r.json()),
-      fetch("/api/users/directory?role=developer").then((r) => r.json()),
+      fetch("/api/users/directory").then((r) => r.json()),
     ]).then(([catJson, devJson]) => {
       if (catJson.data?.categories) {
         setCategories(catJson.data.categories);
@@ -70,7 +70,7 @@ function IdeasExplorerContent() {
       }
       if (devJson.data?.users) {
         setDevelopers(devJson.data.users);
-        setClientCache("developers", devJson.data.users);
+        setClientCache("directory:all", devJson.data.users);
       }
     });
   }, []);

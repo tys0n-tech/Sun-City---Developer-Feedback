@@ -29,20 +29,19 @@ export async function PUT(
       throw new AppError("IDEA_NOT_FOUND", "ไม่พบข้อเสนอนี้", 404);
     }
 
-    // Verify every target developer is active developer/super_admin
+    // Verify every target assignee is an active, non-deleted user
     if (uniqueDevIds.length > 0) {
-      const { data: validDevs } = await admin
+      const { data: validUsers } = await admin
         .from("users")
-        .select("id, roles!inner(slug)")
+        .select("id")
         .in("id", uniqueDevIds)
         .eq("is_active", true)
-        .is("deleted_at", null)
-        .in("roles.slug", ["developer", "super_admin"]);
+        .is("deleted_at", null);
 
-      if ((validDevs ?? []).length !== uniqueDevIds.length) {
+      if ((validUsers ?? []).length !== uniqueDevIds.length) {
         throw new AppError(
-          "INVALID_DEVELOPER",
-          "ผู้รับผิดชอบต้องเป็น Developer หรือ Super Admin ที่เปิดใช้งานอยู่เท่านั้น",
+          "INVALID_ASSIGNEE",
+          "ผู้รับผิดชอบต้องเป็นสมาชิกที่เปิดใช้งานอยู่เท่านั้น",
           400,
         );
       }

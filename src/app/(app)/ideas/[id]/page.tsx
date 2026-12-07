@@ -90,13 +90,7 @@ export default function IdeaDetailPage() {
     }
   }, [loadIdea]);
 
-  const developers = useMemo(
-    () =>
-      directoryUsers.filter(
-        (u) => u.role === "developer" || u.role === "super_admin",
-      ),
-    [directoryUsers],
-  );
+  const assignableUsers = directoryUsers;
 
   const lightboxImages = useMemo<LightboxImage[]>(
     () =>
@@ -347,7 +341,7 @@ export default function IdeaDetailPage() {
           {showDeveloperPanel && (
             <DeveloperTriagePanel
               idea={idea}
-              developers={developers}
+              developers={assignableUsers}
               onUpdated={loadIdea}
             />
           )}

@@ -43,8 +43,8 @@ export function prefetchRouteData(href: string, role?: RoleSlug): void {
       (j) => (j.data as { categories?: unknown } | undefined)?.categories,
     );
     void warmJson(
-      "developers",
-      "/api/users/directory?role=developer",
+      "directory:all",
+      "/api/users/directory",
       (j) => (j.data as { users?: unknown } | undefined)?.users,
     );
   } else if (href === "/my-ideas") {
