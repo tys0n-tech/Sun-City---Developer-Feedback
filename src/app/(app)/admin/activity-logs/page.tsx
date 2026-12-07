@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Activity, ChevronDown, ChevronUp, Search } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { AppleSelect } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { UserAvatar } from "@/components/ui/avatar";
@@ -136,21 +137,23 @@ export default function AdminActivityLogsPage() {
             className="apple-input h-10 w-full pl-10 pr-4 text-sm"
           />
         </div>
-        <select
+        <AppleSelect
+          ariaLabel="กรองตามประเภทกิจกรรม"
+          size="md"
           value={actionFilter}
-          onChange={(e) => {
-            setActionFilter(e.target.value);
+          onChange={(val) => {
+            setActionFilter(val);
             setPage(1);
           }}
-          className="apple-input h-10 px-3 text-xs font-mono"
-        >
-          <option value="">ทุกประเภทกิจกรรม</option>
-          {ACTION_OPTIONS.map((a) => (
-            <option key={a} value={a}>
-              {a}
-            </option>
-          ))}
-        </select>
+          menuMinWidth={220}
+          options={[
+            { value: "", label: "ทุกประเภทกิจกรรม" },
+            ...ACTION_OPTIONS.map((a) => ({
+              value: a,
+              label: a,
+            })),
+          ]}
+        />
       </Card>
 
       {loading ? (

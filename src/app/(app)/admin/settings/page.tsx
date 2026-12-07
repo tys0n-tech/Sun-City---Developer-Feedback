@@ -17,6 +17,7 @@ import {
 import { useApp } from "@/components/providers/app-providers";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { AppleSelect } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
@@ -611,20 +612,35 @@ function AdminSettingsContent() {
               <label className="mb-1.5 block text-xs font-semibold text-[#1D1D1F]">
                 ขนาดต่อชิ้นการหั่นไฟล์ Google Drive (Chunk Size)
               </label>
-              <select
-                value={settings.google_drive_chunk_size_bytes}
-                onChange={(e) =>
+              <AppleSelect
+                ariaLabel="ขนาดต่อชิ้นการหั่นไฟล์ Google Drive"
+                fullWidth
+                size="md"
+                value={String(settings.google_drive_chunk_size_bytes)}
+                onChange={(val) =>
                   setSettings({
                     ...settings,
-                    google_drive_chunk_size_bytes: Number(e.target.value),
+                    google_drive_chunk_size_bytes: Number(val),
                   })
                 }
-                className="apple-input h-10 w-full px-3 text-sm"
-              >
-                <option value={1024 * 1024}>1 MB / ชิ้น (เหมาะกับเน็ตช้า)</option>
-                <option value={2 * 1024 * 1024}>2 MB / ชิ้น (แนะนำ · รองรับ Vercel)</option>
-                <option value={4 * 1024 * 1024}>4 MB / ชิ้น (เร็วสุดบนเน็ตแรง)</option>
-              </select>
+                options={[
+                  {
+                    value: String(1024 * 1024),
+                    label: "1 MB / ชิ้น",
+                    description: "เหมาะกับเน็ตช้า",
+                  },
+                  {
+                    value: String(2 * 1024 * 1024),
+                    label: "2 MB / ชิ้น",
+                    description: "แนะนำ · รองรับ Vercel",
+                  },
+                  {
+                    value: String(4 * 1024 * 1024),
+                    label: "4 MB / ชิ้น",
+                    description: "เร็วสุดบนเน็ตแรง",
+                  },
+                ]}
+              />
               <p className="mt-1 text-[11px] text-[#86868B]">
                 หมายเหตุ: ฝั่ง Supabase Storage ใช้ TUS Direct Chunk มาตรฐาน 6 MB อัตโนมัติ
               </p>

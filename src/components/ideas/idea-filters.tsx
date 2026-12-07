@@ -2,6 +2,7 @@
 
 import React from "react";
 import { LayoutGrid, List, Search, X } from "lucide-react";
+import { AppleSelect } from "@/components/ui/select";
 import { IDEA_PRIORITY_META, IDEA_STATUS_META, type UserStub } from "@/types/domain";
 import type { CategoryRow } from "@/types/database";
 
@@ -64,21 +65,23 @@ export function IdeaFilters({
         </div>
 
         <div className="flex items-center gap-2">
-          <select
-            aria-label="เรียงลำดับ"
+          <AppleSelect
+            ariaLabel="เรียงลำดับ"
+            size="md"
             value={filters.sort}
-            onChange={(e) =>
+            onChange={(val) =>
               onChange({
                 ...filters,
-                sort: e.target.value as IdeaFilterState["sort"],
+                sort: val as IdeaFilterState["sort"],
               })
             }
-            className="apple-input h-10 px-3 text-xs font-medium"
-          >
-            <option value="latest">ล่าสุดก่อน</option>
-            <option value="oldest">เก่าสุดก่อน</option>
-            <option value="priority">ความสำคัญสูงสุด</option>
-          </select>
+            menuMinWidth={170}
+            options={[
+              { value: "latest", label: "ล่าสุดก่อน" },
+              { value: "oldest", label: "เก่าสุดก่อน" },
+              { value: "priority", label: "ความสำคัญสูงสุด" },
+            ]}
+          />
 
           <div className="flex rounded-[12px] border border-[#E5E5EA] bg-[#F5F5F7] p-0.5">
             <button
@@ -110,69 +113,82 @@ export function IdeaFilters({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <select
-          aria-label="กรองตามหมวดหมู่"
+        <AppleSelect
+          ariaLabel="กรองตามหมวดหมู่"
+          size="sm"
           value={filters.categoryId}
-          onChange={(e) => onChange({ ...filters, categoryId: e.target.value })}
-          className="apple-input h-9 px-3 text-xs"
-        >
-          <option value="">ทุกหมวดหมู่</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
+          onChange={(val) => onChange({ ...filters, categoryId: val })}
+          menuMinWidth={200}
+          options={[
+            { value: "", label: "ทุกหมวดหมู่" },
+            ...categories.map((c) => ({
+              value: c.id,
+              label: c.name,
+            })),
+          ]}
+        />
 
-        <select
-          aria-label="กรองตามสถานะ"
+        <AppleSelect
+          ariaLabel="กรองตามสถานะ"
+          size="sm"
           value={filters.status}
-          onChange={(e) => onChange({ ...filters, status: e.target.value })}
-          className="apple-input h-9 px-3 text-xs"
-        >
-          <option value="">ทุกสถานะ</option>
-          <option value="submitted,under_review">
-            Pending Requests · รอตรวจสอบทั้งหมด
-          </option>
-          <option value="approved,in_progress">
-            In Progress · กำลังดำเนินการทั้งหมด
-          </option>
-          {Object.entries(IDEA_STATUS_META).map(([slug, meta]) => (
-            <option key={slug} value={slug}>
-              {meta.label} · {meta.thaiLabel}
-            </option>
-          ))}
-        </select>
+          onChange={(val) => onChange({ ...filters, status: val })}
+          menuMinWidth={240}
+          options={[
+            { value: "", label: "ทุกสถานะ" },
+            {
+              value: "submitted,under_review",
+              label: "Pending Requests",
+              description: "รอตรวจสอบทั้งหมด",
+              dotColor: "#5856D6",
+            },
+            {
+              value: "approved,in_progress",
+              label: "In Progress",
+              description: "กำลังดำเนินการทั้งหมด",
+              dotColor: "#007AFF",
+            },
+            ...Object.entries(IDEA_STATUS_META).map(([slug, meta]) => ({
+              value: slug,
+              label: meta.label,
+              description: meta.thaiLabel,
+              dotColor: meta.dotColor,
+            })),
+          ]}
+        />
 
-        <select
-          aria-label="กรองตามระดับความสำคัญ"
+        <AppleSelect
+          ariaLabel="กรองตามระดับความสำคัญ"
+          size="sm"
           value={filters.priority}
-          onChange={(e) => onChange({ ...filters, priority: e.target.value })}
-          className="apple-input h-9 px-3 text-xs"
-        >
-          <option value="">ทุกระดับความสำคัญ</option>
-          {Object.entries(IDEA_PRIORITY_META).map(([slug, meta]) => (
-            <option key={slug} value={slug}>
-              {meta.label} ({meta.thaiLabel})
-            </option>
-          ))}
-        </select>
+          onChange={(val) => onChange({ ...filters, priority: val })}
+          menuMinWidth={200}
+          options={[
+            { value: "", label: "ทุกระดับความสำคัญ" },
+            ...Object.entries(IDEA_PRIORITY_META).map(([slug, meta]) => ({
+              value: slug,
+              label: meta.label,
+              description: meta.thaiLabel,
+              dotColor: meta.dotColor,
+            })),
+          ]}
+        />
 
-        <select
-          aria-label="กรองตาม Developer"
+        <AppleSelect
+          ariaLabel="กรองตามผู้รับผิดชอบ"
+          size="sm"
           value={filters.developerId}
-          onChange={(e) =>
-            onChange({ ...filters, developerId: e.target.value })
-          }
-          className="apple-input h-9 px-3 text-xs"
-        >
-          <option value="">ผู้รับผิดชอบทั้งหมด</option>
-          {developers.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.display_name} (@{d.username})
-            </option>
-          ))}
-        </select>
+          onChange={(val) => onChange({ ...filters, developerId: val })}
+          menuMinWidth={220}
+          options={[
+            { value: "", label: "ผู้รับผิดชอบทั้งหมด" },
+            ...developers.map((d) => ({
+              value: d.id,
+              label: d.display_name,
+              description: `@${d.username}`,
+            })),
+          ]}
+        />
 
         {filters.unread && (
           <button

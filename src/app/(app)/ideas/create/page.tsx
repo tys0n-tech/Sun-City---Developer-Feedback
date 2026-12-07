@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ArrowLeft, Eye, Send } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { AppleSelect } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 import { RichTextEditor } from "@/components/ideas/rich-text-editor";
 import { IdeaPreviewModal } from "@/components/ideas/idea-preview-modal";
@@ -178,18 +179,20 @@ export default function CreateIdeaPage() {
             >
               หมวดหมู่ (Category) *
             </label>
-            <select
+            <AppleSelect
               id="idea-category"
+              ariaLabel="หมวดหมู่"
+              fullWidth
+              size="lg"
               value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
-              className="apple-input h-11 w-full px-3.5 text-sm"
-            >
-              {categories.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
+              onChange={setCategoryId}
+              placeholder="เลือกหมวดหมู่..."
+              options={categories.map((cat) => ({
+                value: cat.id,
+                label: cat.name,
+                dotColor: cat.color,
+              }))}
+            />
           </div>
 
           <div>
@@ -199,18 +202,19 @@ export default function CreateIdeaPage() {
             >
               ระดับความสำคัญ (Priority) *
             </label>
-            <select
+            <AppleSelect
               id="idea-priority"
+              ariaLabel="ระดับความสำคัญ"
+              fullWidth
+              size="lg"
               value={priority}
-              onChange={(e) => setPriority(e.target.value as IdeaPriority)}
-              className="apple-input h-11 w-full px-3.5 text-sm"
-            >
-              {Object.entries(IDEA_PRIORITY_META).map(([slug, meta]) => (
-                <option key={slug} value={slug}>
-                  {meta.label} — {meta.thaiLabel}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setPriority(val as IdeaPriority)}
+              options={Object.entries(IDEA_PRIORITY_META).map(([slug, meta]) => ({
+                value: slug,
+                label: `${meta.label} — ${meta.thaiLabel}`,
+                dotColor: meta.dotColor,
+              }))}
+            />
           </div>
         </div>
 

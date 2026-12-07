@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Check, Save, Send, UserCheck, Wrench } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { AppleSelect } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 import { useApp } from "@/components/providers/app-providers";
 import { invalidateClientCache } from "@/lib/client-cache";
@@ -249,21 +250,23 @@ export function DeveloperTriagePanel({
         <label className="block text-xs font-semibold text-[#1D1D1F]">
           เปลี่ยนสถานะข้อเสนอ
         </label>
-        <select
+        <AppleSelect
+          ariaLabel="เปลี่ยนสถานะข้อเสนอ"
+          fullWidth
+          size="md"
           value={status}
-          onChange={(e) => setStatus(e.target.value as IdeaStatus)}
-          className="apple-input h-10 w-full px-3 text-sm"
-        >
-          {Object.entries(IDEA_STATUS_META).map(([slug, meta]) => {
+          onChange={(val) => setStatus(val as IdeaStatus)}
+          options={Object.entries(IDEA_STATUS_META).map(([slug, meta]) => {
             const disabled = isDevNonCreator && slug === "completed";
-            return (
-              <option key={slug} value={slug} disabled={disabled}>
-                {meta.label} — {meta.thaiLabel}
-                {disabled ? " (ให้ผู้แจ้งกดปิดหลังรีเช็ค)" : ""}
-              </option>
-            );
+            return {
+              value: slug,
+              label: `${meta.label} — ${meta.thaiLabel}`,
+              description: disabled ? "ให้ผู้แจ้งกดปิดหลังรีเช็ค" : undefined,
+              dotColor: meta.dotColor,
+              disabled,
+            };
           })}
-        </select>
+        />
         {isDevNonCreator && (
           <p className="text-[11px] text-[#86868B]">
             เมื่อแก้ไขเสร็จแล้ว ให้เลือก <span className="font-semibold text-[#8944AB]">รอแอดมินรีเช็ค</span> เพื่อให้ผู้แจ้งเป็นผู้ตรวจสอบและกดปิดรีพอร์ต

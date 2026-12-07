@@ -16,6 +16,7 @@ import {
 import { useApp } from "@/components/providers/app-providers";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { AppleSelect } from "@/components/ui/select";
 import { UserAvatar } from "@/components/ui/avatar";
 import { RoleBadge } from "@/components/ui/badge";
 import { Modal } from "@/components/ui/modal";
@@ -324,25 +325,31 @@ export default function AdminUsersPage() {
             className="apple-input h-10 w-full pl-10 pr-4 text-sm"
           />
         </div>
-        <select
+        <AppleSelect
+          ariaLabel="กรองตามบทบาท"
+          size="md"
           value={roleFilter}
-          onChange={(e) => setRoleFilter(e.target.value)}
-          className="apple-input h-10 px-3 text-xs"
-        >
-          <option value="">ทุกบทบาท</option>
-          <option value="admin">Admin</option>
-          <option value="developer">Developer</option>
-          <option value="super_admin">Super Admin</option>
-        </select>
-        <select
+          onChange={setRoleFilter}
+          menuMinWidth={180}
+          options={[
+            { value: "", label: "ทุกบทบาท" },
+            { value: "admin", label: "Admin", dotColor: "#007AFF" },
+            { value: "developer", label: "Developer", dotColor: "#AF52DE" },
+            { value: "super_admin", label: "Super Admin", dotColor: "#1D1D1F" },
+          ]}
+        />
+        <AppleSelect
+          ariaLabel="กรองตามสถานะบัญชี"
+          size="md"
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="apple-input h-10 px-3 text-xs"
-        >
-          <option value="">ทุกสถานะบัญชี</option>
-          <option value="active">ใช้งานปกติ</option>
-          <option value="suspended">ถูกระงับ</option>
-        </select>
+          onChange={setStatusFilter}
+          menuMinWidth={180}
+          options={[
+            { value: "", label: "ทุกสถานะบัญชี" },
+            { value: "active", label: "ใช้งานปกติ", dotColor: "#34C759" },
+            { value: "suspended", label: "ถูกระงับ", dotColor: "#FF3B30" },
+          ]}
+        />
       </Card>
 
       {/* Users Table */}
@@ -534,15 +541,33 @@ export default function AdminUsersPage() {
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium">บทบาท (Role) *</label>
-            <select
+            <AppleSelect
+              ariaLabel="บทบาท"
+              fullWidth
+              size="md"
               value={newRole}
-              onChange={(e) => setNewRole(e.target.value as RoleSlug)}
-              className="apple-input h-10 w-full px-3 text-sm"
-            >
-              <option value="admin">Admin — ส่งไอเดีย/แจ้งบั๊ก/สนทนา</option>
-              <option value="developer">Developer — ดูทั้งหมด/เปลี่ยนสถานะ/ตอบกลับ</option>
-              <option value="super_admin">Super Admin — สิทธิ์เต็มระบบ</option>
-            </select>
+              onChange={(val) => setNewRole(val as RoleSlug)}
+              options={[
+                {
+                  value: "admin",
+                  label: "Admin",
+                  description: "ส่งไอเดีย / แจ้งบั๊ก / รีเช็ค / สนทนา",
+                  dotColor: "#007AFF",
+                },
+                {
+                  value: "developer",
+                  label: "Developer",
+                  description: "ดูทั้งหมด / เปลี่ยนสถานะ / ตอบกลับ",
+                  dotColor: "#AF52DE",
+                },
+                {
+                  value: "super_admin",
+                  label: "Super Admin",
+                  description: "สิทธิ์เต็มระบบ",
+                  dotColor: "#1D1D1F",
+                },
+              ]}
+            />
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button
@@ -589,16 +614,19 @@ export default function AdminUsersPage() {
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium">บทบาท (Role)</label>
-            <select
+            <AppleSelect
+              ariaLabel="บทบาท"
+              fullWidth
+              size="md"
               value={editRole}
-              onChange={(e) => setEditRole(e.target.value as RoleSlug)}
+              onChange={(val) => setEditRole(val as RoleSlug)}
               disabled={editTarget?.id === currentUser?.id}
-              className="apple-input h-10 w-full px-3 text-sm"
-            >
-              <option value="admin">Admin</option>
-              <option value="developer">Developer</option>
-              <option value="super_admin">Super Admin</option>
-            </select>
+              options={[
+                { value: "admin", label: "Admin", dotColor: "#007AFF" },
+                { value: "developer", label: "Developer", dotColor: "#AF52DE" },
+                { value: "super_admin", label: "Super Admin", dotColor: "#1D1D1F" },
+              ]}
+            />
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="secondary" onClick={() => setEditTarget(null)}>
