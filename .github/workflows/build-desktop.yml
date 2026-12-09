@@ -2,6 +2,15 @@ name: Build Windows Desktop App (Rust / Tauri v2)
 
 on:
   workflow_dispatch:
+    inputs:
+      supabase_url:
+        description: "Supabase Project URL (optional if already set in Variables/Secrets)"
+        required: false
+        type: string
+      supabase_anon_key:
+        description: "Supabase Public Anon Key (optional if already set in Variables/Secrets)"
+        required: false
+        type: string
   push:
     branches: [main]
     paths:
@@ -45,8 +54,8 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_URL: ${{ inputs.supabase_url || vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ inputs.supabase_anon_key || vars.VITE_SUPABASE_ANON_KEY || secrets.VITE_SUPABASE_ANON_KEY }}
         with:
           projectPath: desktop
           args: --bundles nsis,msi
