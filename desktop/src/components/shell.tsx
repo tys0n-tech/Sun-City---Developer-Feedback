@@ -9,6 +9,7 @@ import {
   LogOut,
   Minimize2,
   Plus,
+  RefreshCw,
   Settings,
   UserCircle,
   Users,
@@ -16,6 +17,7 @@ import {
 import { cn } from "@/lib/cn";
 import { useApp } from "@/context/app-context";
 import { RoleBadge, UserAvatar } from "@/components/ui";
+import { triggerManualUpdateCheck } from "@/components/update-checker";
 import { hideToTray, isTauriRuntime } from "@/lib/tauri";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -129,13 +131,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <div className="border-t border-[#E5E5EA] p-3.5 space-y-2">
           {isTauriRuntime() && (
-            <button
-              type="button"
-              onClick={() => void hideToTray()}
-              className="flex w-full items-center justify-center gap-1.5 rounded-[10px] border border-[#E5E5EA] bg-white/70 py-1.5 text-xs font-medium text-[#6E6E73] hover:bg-white hover:text-[#1D1D1F] cursor-pointer"
-            >
-              <Minimize2 className="h-3.5 w-3.5" /> ย่อลง System Tray
-            </button>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => void hideToTray()}
+                className="flex items-center justify-center gap-1 rounded-[10px] border border-[#E5E5EA] bg-white/70 py-1.5 text-[11px] font-medium text-[#6E6E73] hover:bg-white hover:text-[#1D1D1F] cursor-pointer"
+              >
+                <Minimize2 className="h-3 w-3" /> ย่อลง Tray
+              </button>
+              <button
+                type="button"
+                onClick={() => triggerManualUpdateCheck()}
+                className="flex items-center justify-center gap-1 rounded-[10px] border border-[#E5E5EA] bg-white/70 py-1.5 text-[11px] font-medium text-[#6E6E73] hover:bg-white hover:text-[#007AFF] cursor-pointer"
+              >
+                <RefreshCw className="h-3 w-3" /> ตรวจอัปเดต
+              </button>
+            </div>
           )}
           <div className="flex items-center gap-2.5 rounded-[14px] border border-[#E5E5EA]/80 bg-white/85 p-2.5">
             <UserAvatar

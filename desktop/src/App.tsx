@@ -3,6 +3,7 @@ import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppProvider, useApp } from "@/context/app-context";
 import { ToastProvider, Skeleton } from "@/components/ui";
 import { AppShell } from "@/components/shell";
+import { UpdateChecker } from "@/components/update-checker";
 import { LoginPage } from "@/pages/login-page";
 import { DashboardPage } from "@/pages/dashboard-page";
 import { IdeasPage } from "@/pages/ideas-page";
@@ -75,6 +76,7 @@ export function App() {
   return (
     <ToastProvider>
       <AppProvider>
+        <UpdateChecker />
         <HashRouter>
           <AppRoutes />
         </HashRouter>
