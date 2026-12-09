@@ -1,0 +1,18 @@
+[package]
+name = "suncity-installer"
+version = "1.0.2"
+description = "Sun City - Developer Feedback macOS-style Rust Installer"
+authors = ["Sun City Team"]
+edition = "2021"
+
+[lib]
+name = "suncity_installer_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
