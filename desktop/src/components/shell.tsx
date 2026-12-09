@@ -87,7 +87,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#F5F5F7]">
+    <div className="flex flex-1 min-h-0 overflow-hidden bg-[#F5F5F7]">
       <aside className="flex h-full w-[260px] shrink-0 flex-col border-r border-[#E5E5EA] apple-glass">
         <div className="flex items-center gap-3 px-5 py-5">
           <div className="h-10 w-10 shrink-0 overflow-hidden rounded-[12px] border border-[#E5E5EA] bg-black shadow-sm">

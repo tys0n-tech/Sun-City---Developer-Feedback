@@ -3,6 +3,7 @@ import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppProvider, useApp } from "@/context/app-context";
 import { ToastProvider, Skeleton } from "@/components/ui";
 import { AppShell } from "@/components/shell";
+import { Titlebar } from "@/components/titlebar";
 import { UpdateChecker } from "@/components/update-checker";
 import { LoginPage } from "@/pages/login-page";
 import { DashboardPage } from "@/pages/dashboard-page";
@@ -77,9 +78,14 @@ export function App() {
     <ToastProvider>
       <AppProvider>
         <UpdateChecker />
-        <HashRouter>
-          <AppRoutes />
-        </HashRouter>
+        <div className="flex h-screen flex-col overflow-hidden bg-[#F5F5F7]">
+          <Titlebar />
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <HashRouter>
+              <AppRoutes />
+            </HashRouter>
+          </div>
+        </div>
       </AppProvider>
     </ToastProvider>
   );
