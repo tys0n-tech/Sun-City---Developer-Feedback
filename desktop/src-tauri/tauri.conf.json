@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Sun City - Developer Feedback",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "identifier": "com.suncity.developerfeedback",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -56,7 +56,7 @@
         "https://github.com/tys0n-tech/Sun-City-Developer-Feedback/releases/latest/download/latest.json"
       ],
       "windows": {
-        "installMode": "passive"
+        "installMode": "quiet"
       }
     }
   }

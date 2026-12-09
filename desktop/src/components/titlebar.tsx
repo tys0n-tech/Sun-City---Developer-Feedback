@@ -2,12 +2,15 @@ import React, { useEffect, useRef, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
+  ArrowLeft,
+  ArrowRight,
   Bell,
   BellRing,
   CheckCheck,
   Copy,
   Minus,
   PanelLeft,
+  Search,
   Square,
   Volume2,
   VolumeX,
@@ -16,6 +19,7 @@ import {
 import { isTauriRuntime } from "@/lib/tauri";
 import { useApp } from "@/context/app-context";
 import { formatRelativeTimeTh } from "@/lib/format";
+import { triggerManualUpdateCheck } from "@/components/update-checker";
 
 export function Titlebar() {
   const {
@@ -32,7 +36,7 @@ export function Titlebar() {
   } = useApp();
 
   const [maximized, setMaximized] = useState(false);
-  const [version, setVersion] = useState("1.1.0");
+  const [version, setVersion] = useState("1.1.1");
   const [notifOpen, setNotifOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
 
@@ -70,83 +74,101 @@ export function Titlebar() {
     <header
       data-tauri-drag-region
       onDoubleClick={() => win && void win.toggleMaximize()}
-      className="relative z-40 flex h-[42px] shrink-0 select-none items-center justify-between border-b border-[#E8E8ED] bg-[#F7F7F9]/95 pl-3 pr-2 backdrop-blur-xl"
+      className="relative z-40 flex h-[40px] shrink-0 select-none items-center justify-between bg-[#F8F8FA] pl-3 pr-2"
     >
-      {/* Left: Sidebar Toggle + Logo + Workspace Title */}
-      <div data-tauri-drag-region className="flex min-w-0 items-center gap-2">
+      {/* Left: Exact Antigravity topbar icon cluster */}
+      <div data-tauri-drag-region className="flex min-w-0 items-center gap-1">
+        <div
+          data-tauri-drag-region
+          className="mr-1 flex items-center gap-1.5"
+          title="Sun City - Developer Feedback"
+        >
+          <img
+            src="/logo.png"
+            alt="Sun City"
+            data-tauri-drag-region
+            className="h-[18px] w-[18px] object-contain"
+          />
+        </div>
+
         {user && (
-          <button
-            type="button"
-            onClick={toggleSidebar}
-            title={sidebarCollapsed ? "ขยายแถบเมนู" : "ย่อแถบเมนู"}
-            className="flex h-7 w-7 items-center justify-center rounded-[8px] text-[#71717A] transition-colors hover:bg-black/[0.06] hover:text-[#18181B] cursor-pointer"
-          >
-            <PanelLeft className="h-4 w-4" />
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              title={sidebarCollapsed ? "แสดงแถบเมนู" : "ซ่อนแถบเมนู"}
+              className={`flex h-7 w-7 items-center justify-center rounded-[7px] transition-colors cursor-pointer ${
+                sidebarCollapsed
+                  ? "text-[#18181B] bg-black/[0.06]"
+                  : "text-[#52525B] hover:bg-black/[0.05] hover:text-[#18181B]"
+              }`}
+            >
+              <PanelLeft className="h-[15px] w-[15px]" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => window.history.back()}
+              title="ย้อนกลับ"
+              className="flex h-7 w-7 items-center justify-center rounded-[7px] text-[#71717A] transition-colors hover:bg-black/[0.05] hover:text-[#18181B] cursor-pointer"
+            >
+              <ArrowLeft className="h-[14px] w-[14px]" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => window.history.forward()}
+              title="ไปข้างหน้า"
+              className="flex h-7 w-7 items-center justify-center rounded-[7px] text-[#71717A] transition-colors hover:bg-black/[0.05] hover:text-[#18181B] cursor-pointer"
+            >
+              <ArrowRight className="h-[14px] w-[14px]" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                window.location.hash = "#/ideas";
+              }}
+              title="ค้นหาข้อเสนอทั้งหมด"
+              className="flex h-7 w-7 items-center justify-center rounded-[7px] text-[#71717A] transition-colors hover:bg-black/[0.05] hover:text-[#18181B] cursor-pointer"
+            >
+              <Search className="h-[14px] w-[14px]" />
+            </button>
+          </>
         )}
-        <img
-          src="/logo.png"
-          alt="Sun City"
-          data-tauri-drag-region
-          className="h-5 w-5 object-contain"
-        />
-        <span
-          data-tauri-drag-region
-          className="truncate text-[12.5px] font-semibold tracking-[-0.01em] text-[#18181B]"
-        >
-          Sun City
-        </span>
-        <span
-          data-tauri-drag-region
-          className="hidden sm:inline text-[12px] text-[#A1A1AA]"
-        >
-          /
-        </span>
-        <span
-          data-tauri-drag-region
-          className="hidden sm:inline truncate text-[12px] font-medium text-[#71717A]"
-        >
-          Developer Feedback
-        </span>
-        <span
-          data-tauri-drag-region
-          className="rounded-full border border-black/[0.07] bg-white px-2 py-0.5 text-[10px] font-medium text-[#71717A]"
-        >
-          v{version}
-        </span>
       </div>
 
-      {/* Right: Notification Bell Popover + Window Controls */}
-      <div className="flex items-center gap-1">
+      {/* Right: Notification Center + Minimal Version/Update action + Window Controls */}
+      <div className="flex items-center gap-0.5">
         {user && (
-          <div ref={popoverRef} className="relative mr-1">
+          <div ref={popoverRef} className="relative">
             <button
               type="button"
               onClick={() => setNotifOpen((p) => !p)}
               title="การแจ้งเตือน"
-              className={`relative flex h-7 items-center gap-1.5 rounded-[8px] px-2 text-xs font-medium transition-colors cursor-pointer ${
+              className={`relative flex h-7 items-center gap-1 rounded-[7px] px-2 text-[12px] font-medium transition-colors cursor-pointer ${
                 notifOpen
-                  ? "bg-white text-[#18181B] shadow-xs border border-black/[0.07]"
-                  : "text-[#71717A] hover:bg-black/[0.06] hover:text-[#18181B]"
+                  ? "bg-black/[0.07] text-[#18181B]"
+                  : "text-[#52525B] hover:bg-black/[0.05] hover:text-[#18181B]"
               }`}
             >
-              <Bell className="h-3.5 w-3.5" />
+              <Bell className="h-[14px] w-[14px]" />
               {unreadNotifications > 0 && (
-                <span className="inline-flex min-w-[16px] items-center justify-center rounded-full bg-[#FF3B30] px-1 text-[10px] font-semibold text-white">
+                <span className="inline-flex min-w-[15px] items-center justify-center rounded-full bg-[#FF3B30] px-1 text-[10px] font-semibold leading-[15px] text-white">
                   {unreadNotifications > 99 ? "99+" : unreadNotifications}
                 </span>
               )}
             </button>
 
             {notifOpen && (
-              <div className="absolute right-0 top-[36px] w-[360px] overflow-hidden rounded-[16px] border border-[#E4E4E7] bg-white shadow-[0_20px_50px_rgba(0,0,0,0.14)]">
+              <div className="absolute right-0 top-[34px] w-[360px] overflow-hidden rounded-[14px] border border-black/[0.08] bg-white shadow-[0_18px_48px_rgba(0,0,0,0.12)]">
                 <div className="flex items-center justify-between border-b border-[#F4F4F5] px-4 py-3">
                   <div>
                     <p className="text-[13px] font-semibold text-[#18181B]">
                       การแจ้งเตือน
                     </p>
                     <p className="text-[11px] text-[#71717A]">
-                      แจ้งเตือนแบบเรียลไทม์ + Windows Desktop
+                      เด้งแจ้งเตือนผ่าน Windows Desktop อัตโนมัติ
                     </p>
                   </div>
                   <div className="flex items-center gap-1">
@@ -165,7 +187,7 @@ export function Titlebar() {
                     <button
                       type="button"
                       onClick={() => void testNotification()}
-                      title="ทดสอบแจ้งเตือน Windows"
+                      title="ทดสอบเด้งแจ้งเตือน Windows"
                       className="rounded-lg p-1.5 text-[#71717A] hover:bg-[#F4F4F5] hover:text-[#007AFF] cursor-pointer"
                     >
                       <BellRing className="h-3.5 w-3.5" />
@@ -227,21 +249,39 @@ export function Titlebar() {
                   )}
                 </div>
 
-                <div className="border-t border-[#F4F4F5] bg-[#FAFAFB] px-4 py-2 text-center">
+                <div className="flex items-center justify-between border-t border-[#F4F4F5] bg-[#FAFAFB] px-4 py-2">
+                  <button
+                    type="button"
+                    onClick={() => void testNotification()}
+                    className="text-[11px] font-medium text-[#52525B] hover:text-[#18181B] cursor-pointer"
+                  >
+                    ทดสอบแจ้งเตือน Windows
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
                       setNotifOpen(false);
                       window.location.hash = "#/notifications";
                     }}
-                    className="text-xs font-medium text-[#007AFF] hover:underline cursor-pointer"
+                    className="text-[11px] font-medium text-[#007AFF] hover:underline cursor-pointer"
                   >
-                    ดูการแจ้งเตือนทั้งหมด →
+                    ดูทั้งหมด →
                   </button>
                 </div>
               </div>
             )}
           </div>
+        )}
+
+        {isTauriRuntime() && (
+          <button
+            type="button"
+            onClick={() => triggerManualUpdateCheck()}
+            title="ตรวจสอบอัปเดต"
+            className="mr-1 rounded-[7px] px-2 py-1 text-[11.5px] font-medium text-[#52525B] transition-colors hover:bg-black/[0.05] hover:text-[#18181B] cursor-pointer"
+          >
+            v{version}
+          </button>
         )}
 
         {win && (
@@ -250,7 +290,7 @@ export function Titlebar() {
               type="button"
               onClick={() => void win.minimize()}
               title="ย่อหน้าต่าง"
-              className="flex h-7 w-8 items-center justify-center rounded-[7px] text-[#71717A] transition-colors hover:bg-black/[0.06] hover:text-[#18181B] cursor-pointer"
+              className="flex h-7 w-8 items-center justify-center rounded-[7px] text-[#52525B] transition-colors hover:bg-black/[0.06] hover:text-[#18181B] cursor-pointer"
             >
               <Minus className="h-3.5 w-3.5" />
             </button>
@@ -258,7 +298,7 @@ export function Titlebar() {
               type="button"
               onClick={() => void win.toggleMaximize()}
               title={maximized ? "คืนขนาด" : "ขยายเต็มจอ"}
-              className="flex h-7 w-8 items-center justify-center rounded-[7px] text-[#71717A] transition-colors hover:bg-black/[0.06] hover:text-[#18181B] cursor-pointer"
+              className="flex h-7 w-8 items-center justify-center rounded-[7px] text-[#52525B] transition-colors hover:bg-black/[0.06] hover:text-[#18181B] cursor-pointer"
             >
               {maximized ? (
                 <Copy className="h-3 w-3" />
@@ -270,7 +310,7 @@ export function Titlebar() {
               type="button"
               onClick={() => void win.hide()}
               title="ย่อลง System Tray"
-              className="flex h-7 w-8 items-center justify-center rounded-[7px] text-[#71717A] transition-colors hover:bg-[#FF3B30] hover:text-white cursor-pointer"
+              className="flex h-7 w-8 items-center justify-center rounded-[7px] text-[#52525B] transition-colors hover:bg-[#FF3B30] hover:text-white cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
             </button>

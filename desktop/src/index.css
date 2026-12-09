@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  --apple-bg: #F5F5F7;
+  --apple-bg: #F8F8FA;
   --apple-surface: #FFFFFF;
   --apple-primary: #007AFF;
   --apple-primary-hover: #0066D6;

@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import {
   isPermissionGranted,
   requestPermission,
@@ -73,11 +74,18 @@ export async function sendDesktopNotification(
   playNotificationChime();
   if (!isTauriRuntime()) return;
   try {
+    // Call native Rust command directly (uses registered Windows AUMID + WinRT fallback)
+    await invoke("send_windows_notification", { title, body });
+    return;
+  } catch {
+    // Fallback to JS notification plugin
+  }
+  try {
     const granted = await ensureDesktopNotificationPermission();
     if (granted) {
       sendNotification({ title, body });
     }
   } catch {
-    // Silent fallback to in-app toast
+    // Ignore
   }
 }

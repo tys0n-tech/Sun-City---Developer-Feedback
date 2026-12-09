@@ -4,6 +4,90 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Manager, WindowEvent,
 };
+use tauri_plugin_notification::NotificationExt;
+
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
+
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+#[cfg(windows)]
+const APP_AUMID: &str = "com.suncity.developerfeedback";
+
+#[cfg(windows)]
+fn register_windows_aumid() {
+    let key = format!(r"HKCU\Software\Classes\AppUserModelId\{}", APP_AUMID);
+    let _ = std::process::Command::new("reg.exe")
+        .args([
+            "add",
+            &key,
+            "/v",
+            "DisplayName",
+            "/t",
+            "REG_SZ",
+            "/d",
+            "Sun City - Developer Feedback",
+            "/f",
+        ])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output();
+
+    if let Ok(exe_path) = std::env::current_exe() {
+        if let Some(exe_str) = exe_path.to_str() {
+            let _ = std::process::Command::new("reg.exe")
+                .args([
+                    "add",
+                    &key,
+                    "/v",
+                    "IconUri",
+                    "/t",
+                    "REG_SZ",
+                    "/d",
+                    exe_str,
+                    "/f",
+                ])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output();
+        }
+    }
+}
+
+#[cfg(windows)]
+fn escape_xml(input: &str) -> String {
+    input
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&apos;")
+}
+
+#[cfg(windows)]
+fn send_powershell_winrt_toast(title: &str, body: &str) {
+    let t = escape_xml(title);
+    let b = escape_xml(body);
+    let script = format!(
+        r#"[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null
+[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] > $null
+$xml = New-Object Windows.Data.Xml.Dom.XmlDocument
+$xml.LoadXml('<toast><visual><binding template="ToastGeneric"><text>{}</text><text>{}</text></binding></visual></toast>')
+$toast = New-Object Windows.UI.Notifications.ToastNotification $xml
+[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{}').Show($toast)"#,
+        t, b, APP_AUMID
+    );
+    let _ = std::process::Command::new("powershell.exe")
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-WindowStyle",
+            "Hidden",
+            "-Command",
+            &script,
+        ])
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn();
+}
 
 #[derive(Serialize)]
 struct AppInfo {
@@ -46,8 +130,29 @@ fn get_app_info() -> AppInfo {
     }
 }
 
+#[tauri::command]
+fn send_windows_notification(app: AppHandle, title: String, body: String) -> Result<(), String> {
+    let res = app
+        .notification()
+        .builder()
+        .title(&title)
+        .body(&body)
+        .show();
+
+    #[cfg(windows)]
+    if res.is_err() {
+        send_powershell_winrt_toast(&title, &body);
+        return Ok(());
+    }
+
+    res.map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(windows)]
+    register_windows_aumid();
+
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
@@ -99,7 +204,8 @@ pub fn run() {
             show_main_window,
             hide_to_tray,
             quit_app,
-            get_app_info
+            get_app_info,
+            send_windows_notification
         ])
         .run(tauri::generate_context!())
         .expect("error while running Sun City - Developer Feedback");
