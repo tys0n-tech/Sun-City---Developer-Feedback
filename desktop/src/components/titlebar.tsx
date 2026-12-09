@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from "react";
+import { getVersion } from "@tauri-apps/api/app";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Copy, Minus, Square, X } from "lucide-react";
 import { isTauriRuntime } from "@/lib/tauri";
 
 export function Titlebar() {
   const [maximized, setMaximized] = useState(false);
+  const [version, setVersion] = useState("1.0.9");
 
   useEffect(() => {
     if (!isTauriRuntime()) return;
+    void getVersion().then(setVersion).catch(() => {});
     const win = getCurrentWindow();
     void win.isMaximized().then(setMaximized).catch(() => {});
     const unlistenPromise = win.onResized(async () => {
@@ -52,7 +55,7 @@ export function Titlebar() {
           data-tauri-drag-region
           className="rounded-full bg-[#F5F5F7] px-2 py-0.5 text-[10px] font-medium text-[#86868B] border border-[#E5E5EA]"
         >
-          v1.0.1
+          v{version}
         </span>
       </div>
 
