@@ -1,0 +1,20 @@
+[package]
+name = "suncity-developer-feedback"
+version = "1.0.0"
+description = "Sun City - Developer Feedback Desktop Application (Rust / Tauri v2)"
+authors = ["Sun City Team"]
+edition = "2021"
+
+[lib]
+name = "suncity_developer_feedback_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png", "image-ico"] }
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
