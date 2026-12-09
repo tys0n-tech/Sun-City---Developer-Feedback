@@ -16,13 +16,39 @@ struct InstallProgress {
     message: String,
 }
 
-#[tauri::command]
-fn get_default_install_dir() -> String {
+#[derive(Serialize)]
+struct InstallStatus {
+    installed: bool,
+    install_dir: String,
+    exe_path: String,
+}
+
+fn default_dir() -> PathBuf {
     let base = std::env::var("LOCALAPPDATA").unwrap_or_else(|_| "C:\\Users\\Public".to_string());
-    PathBuf::from(base)
-        .join("Sun City - Developer Feedback")
-        .to_string_lossy()
-        .to_string()
+    PathBuf::from(base).join("Sun City - Developer Feedback")
+}
+
+#[tauri::command]
+fn get_install_status() -> InstallStatus {
+    let dir = default_dir();
+    let exe = dir.join("SunCity-Developer-Feedback.exe");
+    InstallStatus {
+        installed: exe.exists(),
+        install_dir: dir.to_string_lossy().to_string(),
+        exe_path: exe.to_string_lossy().to_string(),
+    }
+}
+
+fn run_ps_hidden(script: &str) -> Result<(), String> {
+    let mut cmd = Command::new("powershell");
+    cmd.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script]);
+    #[cfg(target_os = "windows")]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    let output = cmd.output().map_err(|e| e.to_string())?;
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).to_string());
+    }
+    Ok(())
 }
 
 fn create_shortcut(target_exe: &str, shortcut_path: &str) -> Result<(), String> {
@@ -37,17 +63,11 @@ fn create_shortcut(target_exe: &str, shortcut_path: &str) -> Result<(), String> 
          $s.Description = 'Sun City - Developer Feedback'; \
          $s.Save()"
     );
+    run_ps_hidden(&script)
+}
 
-    let mut cmd = Command::new("powershell");
-    cmd.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &script]);
-    #[cfg(target_os = "windows")]
-    cmd.creation_flags(CREATE_NO_WINDOW);
-
-    let output = cmd.output().map_err(|e| e.to_string())?;
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).to_string());
-    }
-    Ok(())
+fn stop_running_app() {
+    let _ = run_ps_hidden("Stop-Process -Name 'SunCity-Developer-Feedback' -Force -ErrorAction SilentlyContinue; Stop-Process -Name 'suncity-developer-feedback' -Force -ErrorAction SilentlyContinue");
 }
 
 #[tauri::command]
@@ -56,29 +76,31 @@ async fn install_suncity(
     install_dir: String,
     create_desktop_shortcut: bool,
     create_start_menu_shortcut: bool,
+    autostart: bool,
 ) -> Result<String, String> {
     let _ = app.emit(
         "install-progress",
         InstallProgress {
             percent: 15,
-            message: "Preparing installation folder...".into(),
+            message: "กำลังเตรียมโฟลเดอร์ติดตั้ง...".into(),
         },
     );
 
+    stop_running_app();
     let dir = PathBuf::from(&install_dir);
-    fs::create_dir_all(&dir).map_err(|e| format!("Cannot create folder: {e}"))?;
+    fs::create_dir_all(&dir).map_err(|e| format!("ไม่สามารถสร้างโฟลเดอร์ได้: {e}"))?;
 
     let _ = app.emit(
         "install-progress",
         InstallProgress {
-            percent: 45,
-            message: "Installing Sun City - Developer Feedback...".into(),
+            percent: 48,
+            message: "กำลังคัดลอกไฟล์ Sun City - Developer Feedback...".into(),
         },
     );
 
     let exe_path = dir.join("SunCity-Developer-Feedback.exe");
     fs::write(&exe_path, APP_PAYLOAD)
-        .map_err(|e| format!("Failed to write executable (close running app first): {e}"))?;
+        .map_err(|e| format!("เขียนไฟล์ไม่สำเร็จ (กรุณาปิดโปรแกรม Sun City ที่เปิดอยู่ก่อน): {e}"))?;
 
     let exe_str = exe_path.to_string_lossy().to_string();
 
@@ -86,7 +108,7 @@ async fn install_suncity(
         "install-progress",
         InstallProgress {
             percent: 78,
-            message: "Creating shortcuts...".into(),
+            message: "กำลังสร้างชอร์ตคัตและตั้งค่าการเริ่มทำงาน...".into(),
         },
     );
 
@@ -112,11 +134,26 @@ async fn install_suncity(
         }
     }
 
+    if let Ok(appdata) = std::env::var("APPDATA") {
+        let startup_lnk = PathBuf::from(appdata)
+            .join("Microsoft")
+            .join("Windows")
+            .join("Start Menu")
+            .join("Programs")
+            .join("Startup")
+            .join("Sun City - Developer Feedback.lnk");
+        if autostart {
+            let _ = create_shortcut(&exe_str, &startup_lnk.to_string_lossy());
+        } else {
+            let _ = fs::remove_file(&startup_lnk);
+        }
+    }
+
     let _ = app.emit(
         "install-progress",
         InstallProgress {
             percent: 100,
-            message: "Installation complete!".into(),
+            message: "ติดตั้งเสร็จสมบูรณ์!".into(),
         },
     );
 
@@ -124,10 +161,65 @@ async fn install_suncity(
 }
 
 #[tauri::command]
+async fn uninstall_suncity(app: AppHandle, install_dir: String) -> Result<(), String> {
+    let _ = app.emit(
+        "install-progress",
+        InstallProgress {
+            percent: 25,
+            message: "กำลังปิดโปรแกรม Sun City...".into(),
+        },
+    );
+    stop_running_app();
+
+    let _ = app.emit(
+        "install-progress",
+        InstallProgress {
+            percent: 60,
+            message: "กำลังลบชอร์ตคัตและไฟล์โปรแกรม...".into(),
+        },
+    );
+
+    if let Ok(user_profile) = std::env::var("USERPROFILE") {
+        let _ = fs::remove_file(
+            PathBuf::from(user_profile)
+                .join("Desktop")
+                .join("Sun City - Developer Feedback.lnk"),
+        );
+    }
+    if let Ok(appdata) = std::env::var("APPDATA") {
+        let programs = PathBuf::from(appdata)
+            .join("Microsoft")
+            .join("Windows")
+            .join("Start Menu")
+            .join("Programs");
+        let _ = fs::remove_file(programs.join("Sun City - Developer Feedback.lnk"));
+        let _ = fs::remove_file(
+            programs
+                .join("Startup")
+                .join("Sun City - Developer Feedback.lnk"),
+        );
+    }
+
+    let dir = PathBuf::from(&install_dir);
+    if dir.exists() {
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    let _ = app.emit(
+        "install-progress",
+        InstallProgress {
+            percent: 100,
+            message: "ถอนการติดตั้งเรียบร้อยแล้ว".into(),
+        },
+    );
+    Ok(())
+}
+
+#[tauri::command]
 fn launch_installed_app(app: AppHandle, exe_path: String) -> Result<(), String> {
     Command::new(&exe_path)
         .spawn()
-        .map_err(|e| format!("Failed to launch app: {e}"))?;
+        .map_err(|e| format!("ไม่สามารถเปิดโปรแกรมได้: {e}"))?;
     app.exit(0);
     Ok(())
 }
@@ -140,8 +232,9 @@ fn close_installer(app: AppHandle) {
 pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
-            get_default_install_dir,
+            get_install_status,
             install_suncity,
+            uninstall_suncity,
             launch_installed_app,
             close_installer
         ])
