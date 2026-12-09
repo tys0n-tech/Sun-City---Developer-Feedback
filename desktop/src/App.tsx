@@ -1,5 +1,7 @@
-import React from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { isTauriRuntime } from "@/lib/tauri";
 import { AppProvider, useApp } from "@/context/app-context";
 import { ToastProvider, Skeleton } from "@/components/ui";
 import { AppShell } from "@/components/shell";
@@ -76,16 +78,88 @@ function AppRoutes() {
 }
 
 export function App() {
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const toggleFullscreen = useCallback(async () => {
+    if (!isTauriRuntime()) {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen().catch(() => {});
+        setIsFullscreen(true);
+      } else {
+        await document.exitFullscreen().catch(() => {});
+        setIsFullscreen(false);
+      }
+      return;
+    }
+    try {
+      const win = getCurrentWindow();
+      const next = !(await win.isFullscreen());
+      await win.setFullscreen(next);
+      setIsFullscreen(next);
+    } catch {
+      // Ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isTauriRuntime()) {
+      const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+      document.addEventListener("fullscreenchange", onFsChange);
+      return () => document.removeEventListener("fullscreenchange", onFsChange);
+    }
+
+    const win = getCurrentWindow();
+    void win.isFullscreen().then(setIsFullscreen).catch(() => {});
+    const unlistenPromise = win.onResized(async () => {
+      try {
+        setIsFullscreen(await win.isFullscreen());
+      } catch {
+        // Ignore
+      }
+    });
+    return () => {
+      void unlistenPromise.then((fn) => fn());
+    };
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F11") {
+        e.preventDefault();
+        void toggleFullscreen();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [toggleFullscreen]);
+
   return (
     <ToastProvider>
       <AppProvider>
         <UpdateChecker />
-        <div className="flex h-screen flex-col overflow-hidden bg-[#F5F5F7]">
-          <Titlebar />
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            <HashRouter>
-              <AppRoutes />
-            </HashRouter>
+        <div
+          className={
+            isFullscreen
+              ? "flex h-screen w-screen flex-col overflow-hidden bg-black p-[8px] transition-[padding,background-color] duration-200"
+              : "flex h-screen flex-col overflow-hidden bg-[#F8F8FA]"
+          }
+        >
+          <div
+            className={
+              isFullscreen
+                ? "flex min-h-0 flex-1 flex-col overflow-hidden rounded-[16px] bg-[#F8F8FA] shadow-[0_0_0_1px_rgba(255,255,255,0.08)]"
+                : "flex min-h-0 flex-1 flex-col overflow-hidden"
+            }
+          >
+            <Titlebar
+              isFullscreen={isFullscreen}
+              onToggleFullscreen={toggleFullscreen}
+            />
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+              <HashRouter>
+                <AppRoutes />
+              </HashRouter>
+            </div>
           </div>
         </div>
       </AppProvider>

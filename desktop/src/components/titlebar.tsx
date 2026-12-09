@@ -8,6 +8,8 @@ import {
   BellRing,
   CheckCheck,
   Copy,
+  Maximize2,
+  Minimize2,
   Minus,
   PanelLeft,
   Search,
@@ -21,7 +23,13 @@ import { useApp } from "@/context/app-context";
 import { formatRelativeTimeTh } from "@/lib/format";
 import { triggerManualUpdateCheck } from "@/components/update-checker";
 
-export function Titlebar() {
+export function Titlebar({
+  isFullscreen = false,
+  onToggleFullscreen,
+}: {
+  isFullscreen?: boolean;
+  onToggleFullscreen?: () => void;
+}) {
   const {
     user,
     unreadNotifications,
@@ -281,6 +289,29 @@ export function Titlebar() {
             className="mr-1 rounded-[7px] px-2 py-1 text-[11.5px] font-medium text-[#52525B] transition-colors hover:bg-black/[0.05] hover:text-[#18181B] cursor-pointer"
           >
             v{version}
+          </button>
+        )}
+
+        {onToggleFullscreen && (
+          <button
+            type="button"
+            onClick={onToggleFullscreen}
+            title={
+              isFullscreen
+                ? "ออกจากเต็มจอแบบ macOS (F11)"
+                : "เต็มจอแบบ macOS (F11)"
+            }
+            className={`flex h-7 w-8 items-center justify-center rounded-[7px] transition-colors cursor-pointer ${
+              isFullscreen
+                ? "bg-black/[0.08] text-[#18181B]"
+                : "text-[#52525B] hover:bg-black/[0.06] hover:text-[#18181B]"
+            }`}
+          >
+            {isFullscreen ? (
+              <Minimize2 className="h-3.5 w-3.5" />
+            ) : (
+              <Maximize2 className="h-3.5 w-3.5" />
+            )}
           </button>
         )}
 
