@@ -118,22 +118,22 @@ export function App() {
       {/* macOS-style Titlebar */}
       <header
         data-tauri-drag-region
-        className="relative flex h-11 shrink-0 items-center justify-center px-4"
+        className="relative flex h-10 shrink-0 items-center justify-center px-4"
       >
-        <div className="absolute left-4 flex items-center gap-2">
+        <div className="absolute left-3.5 flex items-center gap-[7px]">
           <button
             type="button"
             onClick={() => void invoke("close_installer")}
             title="Close"
-            className="h-3 w-3 rounded-full bg-[#FF5F56] border border-[#E0443E] hover:brightness-95 cursor-pointer"
+            className="h-3 w-3 rounded-full bg-[#FF5F57] hover:brightness-95 cursor-pointer"
           />
           <button
             type="button"
             onClick={() => void win.minimize()}
             title="Minimize"
-            className="h-3 w-3 rounded-full bg-[#FFBD2E] border border-[#DEA123] hover:brightness-95 cursor-pointer"
+            className="h-3 w-3 rounded-full bg-[#FEBC2E] hover:brightness-95 cursor-pointer"
           />
-          <span className="h-3 w-3 rounded-full bg-[#D1D1D6] border border-[#C2C2C7]" />
+          <span className="h-3 w-3 rounded-full bg-[#D0D0D5]" />
         </div>
         <span
           data-tauri-drag-region
@@ -146,12 +146,12 @@ export function App() {
       {/* Main Two-Column Body */}
       <div className="flex min-h-0 flex-1 px-5 pb-3 pt-1 gap-5">
         {/* Left macOS Stepper Sidebar */}
-        <aside className="flex w-[185px] shrink-0 flex-col pt-3">
-          <div className="mb-7 flex justify-center">
+        <aside className="flex w-[180px] shrink-0 flex-col pt-3">
+          <div className="mb-8 flex justify-center">
             <img
               src="/logo.jpg"
               alt="Sun City RP"
-              className="h-[74px] w-[74px] rounded-[18px] border border-[#D2D2D7] bg-black object-cover shadow-[0_6px_18px_rgba(0,0,0,0.14)]"
+              className="h-[72px] w-[72px] rounded-[16px] border border-[#D2D2D7] bg-black object-cover shadow-[0_4px_14px_rgba(0,0,0,0.12)]"
             />
           </div>
 
@@ -162,13 +162,13 @@ export function App() {
               return (
                 <li key={label} className="flex items-center gap-2.5 text-[13px]">
                   {isDone ? (
-                    <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#34C759] text-white">
-                      <Check className="h-2.5 w-2.5 stroke-[3]" />
+                    <span className="flex h-3 w-3 items-center justify-center rounded-full bg-[#007AFF] text-white">
+                      <Check className="h-2 w-2 stroke-[3.5]" />
                     </span>
                   ) : isCurrent ? (
-                    <span className="h-3 w-3 rounded-full bg-[#007AFF] ring-3 ring-[#007AFF]/20" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#007AFF]" />
                   ) : (
-                    <span className="h-3 w-3 rounded-full border border-[#B0B0B5] bg-transparent" />
+                    <span className="h-2.5 w-2.5 rounded-full border border-[#AEAEB2] bg-transparent" />
                   )}
                   <span
                     className={
@@ -188,18 +188,18 @@ export function App() {
         </aside>
 
         {/* Right White Content Card */}
-        <main className="flex flex-1 flex-col overflow-hidden rounded-[14px] border border-[#DCDCE0] bg-white p-7 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
+        <main className="flex flex-1 flex-col overflow-hidden rounded-[12px] border border-[#DFDFE3] bg-white px-7 py-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
           {step === 0 && (
             <div className="space-y-4">
               <div>
-                <h1 className="text-[22px] font-bold tracking-[-0.02em] text-[#1D1D1F]">
+                <h1 className="text-[21px] font-bold tracking-[-0.02em] text-[#1D1D1F]">
                   {t.langTitle}
                 </h1>
-                <p className="mt-1 text-xs leading-relaxed text-[#6E6E73]">
+                <p className="mt-1 text-[12px] leading-relaxed text-[#6E6E73]">
                   {t.langSub}
                 </p>
               </div>
-              <div className="space-y-1.5 pt-2">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1 pt-1">
                 {(
                   [
                     { code: "th", name: "ภาษาไทย (Thai)" },
@@ -212,14 +212,14 @@ export function App() {
                       key={item.code}
                       type="button"
                       onClick={() => setLang(item.code)}
-                      className={`flex w-full items-center justify-between rounded-[9px] px-3.5 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
+                      className={`flex items-center justify-between rounded-[7px] px-3 py-2 text-[13px] font-medium transition-colors cursor-pointer ${
                         selected
                           ? "bg-[#007AFF] text-white"
-                          : "text-[#1D1D1F] hover:bg-[#F5F5F7]"
+                          : "text-[#1D1D1F] hover:bg-[#F2F2F7]"
                       }`}
                     >
                       <span>{item.name}</span>
-                      {selected && <Check className="h-4 w-4" />}
+                      {selected && <Check className="h-3.5 w-3.5" />}
                     </button>
                   );
                 })}
