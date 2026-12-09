@@ -10,6 +10,7 @@ import {
   Minimize2,
   Plus,
   Settings,
+  Trophy,
   UserCircle,
   Users,
   Volume2,
@@ -36,6 +37,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const primary = [
     { href: "/ideas/create", label: "สร้างข้อเสนอใหม่", icon: Plus },
     { href: "/dashboard", label: "ภาพรวม", icon: LayoutDashboard },
+    { href: "/leaderboard", label: "ผลงานทีม", icon: Trophy },
     { href: "/ideas", label: "ข้อเสนอทั้งหมด", icon: Lightbulb },
     { href: "/my-ideas", label: "ข้อเสนอของฉัน", icon: FolderHeart },
     { href: "/notifications", label: "การแจ้งเตือน", icon: Bell },

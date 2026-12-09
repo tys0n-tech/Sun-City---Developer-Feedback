@@ -7,6 +7,7 @@ import { Titlebar } from "@/components/titlebar";
 import { UpdateChecker } from "@/components/update-checker";
 import { LoginPage } from "@/pages/login-page";
 import { DashboardPage } from "@/pages/dashboard-page";
+import { LeaderboardPage } from "@/pages/leaderboard-page";
 import { IdeasPage } from "@/pages/ideas-page";
 import { CreateIdeaPage } from "@/pages/create-idea-page";
 import { IdeaDetailPage } from "@/pages/idea-detail-page";
@@ -51,6 +52,7 @@ function AppRoutes() {
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
         <Route path="/login" element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/leaderboard" element={<LeaderboardPage />} />
         <Route path="/ideas" element={<IdeasPage defaultScope="all" />} />
         <Route path="/ideas/create" element={<CreateIdeaPage />} />
         <Route path="/ideas/:id" element={<IdeaDetailPage />} />

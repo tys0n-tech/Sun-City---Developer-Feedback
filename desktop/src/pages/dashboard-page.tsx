@@ -24,17 +24,20 @@ import {
 } from "@/components/ui";
 import { formatRelativeTimeTh } from "@/lib/format";
 import { IDEA_STATUS_META } from "@/lib/types";
+import { LeaderboardSection } from "@/components/leaderboard-section";
 
 export function DashboardPage() {
   const { user } = useApp();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const load = useCallback(async () => {
     if (!user) return;
     setLoading(true);
     setError(null);
+    setRefreshKey((k) => k + 1);
     try {
       setData(await fetchDashboardData(user));
     } catch (err) {
@@ -177,6 +180,9 @@ export function DashboardPage() {
           })}
         </div>
       )}
+
+      {/* Individual Performance Leaderboard (DEV Performance + Admin Report Activity) */}
+      <LeaderboardSection compact refreshKey={refreshKey} />
 
       {data && (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
