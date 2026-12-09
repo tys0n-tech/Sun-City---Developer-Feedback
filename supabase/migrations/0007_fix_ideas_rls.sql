@@ -61,11 +61,34 @@ AS $$
   );
 $$;
 
--- 3. Ideas policies: SELECT, INSERT, UPDATE
+-- 3. Ideas policies: SELECT (direct column check — avoids STABLE snapshot bug on INSERT ... RETURNING), INSERT, UPDATE
 DROP POLICY IF EXISTS ideas_select_policy ON public.ideas;
 CREATE POLICY ideas_select_policy ON public.ideas
   FOR SELECT TO authenticated
-  USING (public.can_access_idea(id));
+  USING (
+    (
+      deleted_at IS NULL
+      OR created_by = auth.uid()
+      OR public.current_user_role() = 'super_admin'
+    )
+    AND (
+      public.current_user_role() IN ('developer', 'super_admin')
+      OR (
+        public.current_user_role() = 'admin'
+        AND (
+          created_by = auth.uid()
+          OR COALESCE(
+            (
+              SELECT (s.value)::boolean
+              FROM public.system_settings s
+              WHERE s.key = 'admins_can_view_all_ideas'
+            ),
+            true
+          ) = true
+        )
+      )
+    )
+  );
 
 DROP POLICY IF EXISTS "ideas_insert_member" ON public.ideas;
 CREATE POLICY "ideas_insert_member" ON public.ideas
