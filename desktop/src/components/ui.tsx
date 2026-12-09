@@ -1,5 +1,6 @@
-import React, { createContext, useCallback, useContext, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { CheckCircle2, Info, Loader2, X, XCircle } from "lucide-react";
+import { getSignedAttachmentUrl } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import {
   IDEA_PRIORITY_META,
@@ -18,9 +19,9 @@ export function Card({
   return (
     <div
       className={cn(
-        "apple-surface rounded-[18px] bg-white",
+        "apple-surface rounded-[16px] bg-white",
         interactive &&
-          "transition-all duration-150 hover:-translate-y-[1px] hover:border-[#D2D2D7] hover:shadow-[0_10px_28px_rgba(0,0,0,0.06)]",
+          "will-change-transform transition-[transform,border-color,box-shadow] duration-150 ease-out hover:-translate-y-[1px] hover:border-[#D4D4D8] hover:shadow-[0_6px_18px_rgba(0,0,0,0.05)]",
         className,
       )}
       {...props}
@@ -155,6 +156,37 @@ export function UserAvatar({
   size?: "xs" | "sm" | "md" | "lg";
   online?: boolean;
 }) {
+  const [resolvedUrl, setResolvedUrl] = useState<string | null>(() => {
+    if (!avatarUrl) return null;
+    return avatarUrl.startsWith("http://") || avatarUrl.startsWith("https://")
+      ? avatarUrl
+      : null;
+  });
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+    if (!avatarUrl) {
+      setResolvedUrl(null);
+      return;
+    }
+    if (avatarUrl.startsWith("http://") || avatarUrl.startsWith("https://")) {
+      setResolvedUrl(avatarUrl);
+      return;
+    }
+    let cancelled = false;
+    void getSignedAttachmentUrl(avatarUrl)
+      .then((url) => {
+        if (!cancelled) setResolvedUrl(url || null);
+      })
+      .catch(() => {
+        if (!cancelled) setResolvedUrl(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [avatarUrl]);
+
   const dims = {
     xs: "h-6 w-6 text-[10px]",
     sm: "h-8 w-8 text-xs",
@@ -162,14 +194,18 @@ export function UserAvatar({
     lg: "h-14 w-14 text-lg",
   }[size];
   const initial = (name?.trim()?.[0] || "?").toUpperCase();
+  const showImg = Boolean(resolvedUrl && !failed);
   return (
     <div className="relative inline-flex shrink-0">
-      {avatarUrl ? (
+      {showImg ? (
         <img
-          src={avatarUrl}
+          src={resolvedUrl!}
           alt={name}
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(true)}
           className={cn(
-            "rounded-full object-cover border border-[#E5E5EA] bg-[#F5F5F7]",
+            "rounded-full object-cover border border-black/[0.08] bg-[#F4F4F5]",
             dims,
           )}
         />

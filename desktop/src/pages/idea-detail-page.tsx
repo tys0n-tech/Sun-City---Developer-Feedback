@@ -28,6 +28,7 @@ import {
   updateIdeaResolution,
   updateIdeaStatus,
 } from "@/lib/api";
+import { getCached, setCached } from "@/lib/cache";
 import {
   canDeleteIdea,
   canManageWorkflow,
@@ -68,10 +69,13 @@ export function IdeaDetailPage() {
   const { user, onlineUserIds } = useApp();
   const { pushToast } = useToast();
 
-  const [idea, setIdea] = useState<IdeaDetail | null>(null);
-  const [members, setMembers] = useState<UserStub[]>([]);
+  const cachedIdea = id ? getCached<IdeaDetail>(`idea:${id}`) : null;
+  const [idea, setIdea] = useState<IdeaDetail | null>(cachedIdea);
+  const [members, setMembers] = useState<UserStub[]>(
+    () => getCached<UserStub[]>("directory") ?? [],
+  );
   const [messages, setMessages] = useState<ChatMessageView[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cachedIdea);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
 
   // Admin Re-check state
@@ -105,8 +109,10 @@ export function IdeaDetailPage() {
         fetchUserDirectory(),
       ]);
       setIdea(detail);
+      setCached(`idea:${id}`, detail);
       setMessages(msgs);
       setMembers(dir);
+      setCached("directory", dir);
       setStatus(detail.status);
       setSelectedAssignees(detail.assignees.map((a) => a.id));
       setResolutionNotes(detail.resolution_notes ?? "");

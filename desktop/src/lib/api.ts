@@ -53,22 +53,107 @@ function mapUserStub(raw: unknown): UserStub {
   };
 }
 
+export function normalizeStorageKey(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    try {
+      const u = new URL(trimmed);
+      const qKey = u.searchParams.get("key") || u.searchParams.get("path");
+      if (qKey) return decodeURIComponent(qKey).replace(/^\/+/, "");
+    } catch {
+      // keep as-is
+    }
+    return trimmed;
+  }
+  if (trimmed.startsWith("/api/")) {
+    try {
+      const u = new URL(trimmed, "http://localhost");
+      const qKey = u.searchParams.get("key") || u.searchParams.get("path");
+      if (qKey) return decodeURIComponent(qKey).replace(/^\/+/, "");
+      const m = u.pathname.match(/^\/api\/(?:files|attachments|storage)\/(.+)$/);
+      if (m?.[1]) return decodeURIComponent(m[1]).replace(/^\/+/, "");
+    } catch {
+      // fall through
+    }
+  }
+  return trimmed.replace(/^\/+/, "");
+}
+
+export async function resolveSignedUrlsBatch(
+  rawKeys: Array<string | null | undefined>,
+): Promise<Map<string, string>> {
+  const result = new Map<string, string>();
+  const missing: string[] = [];
+  const now = Date.now();
+
+  for (const raw of rawKeys) {
+    if (!raw) continue;
+    const key = normalizeStorageKey(raw);
+    if (!key) continue;
+    if (key.startsWith("http://") || key.startsWith("https://")) {
+      result.set(raw, key);
+      continue;
+    }
+    const cached = signedUrlCache.get(key);
+    if (cached && cached.expiresAt > now) {
+      result.set(raw, cached.url);
+    } else if (!missing.includes(key)) {
+      missing.push(key);
+    }
+  }
+
+  if (missing.length > 0) {
+    const sb = getSupabase();
+    const { data } = await sb.storage.from(BUCKET).createSignedUrls(missing, 3600);
+    const expiresAt = Date.now() + 50 * 60 * 1000;
+    for (const item of data ?? []) {
+      if (item.path && item.signedUrl) {
+        signedUrlCache.set(item.path, { url: item.signedUrl, expiresAt });
+      }
+    }
+    for (const raw of rawKeys) {
+      if (!raw || result.has(raw)) continue;
+      const key = normalizeStorageKey(raw);
+      const cached = signedUrlCache.get(key);
+      if (cached?.url) {
+        result.set(raw, cached.url);
+      }
+    }
+  }
+
+  return result;
+}
+
 export async function getSignedAttachmentUrl(storageKey: string): Promise<string> {
   if (!storageKey) return "";
-  if (storageKey.startsWith("http://") || storageKey.startsWith("https://")) {
-    return storageKey;
+  const key = normalizeStorageKey(storageKey);
+  if (!key) return "";
+  if (key.startsWith("http://") || key.startsWith("https://")) {
+    return key;
   }
-  const cached = signedUrlCache.get(storageKey);
+  const cached = signedUrlCache.get(key);
   if (cached && cached.expiresAt > Date.now()) {
     return cached.url;
   }
   const sb = getSupabase();
-  const { data } = await sb.storage.from(BUCKET).createSignedUrl(storageKey, 3600);
+  const { data } = await sb.storage.from(BUCKET).createSignedUrl(key, 3600);
   const url = data?.signedUrl ?? "";
   if (url) {
-    signedUrlCache.set(storageKey, { url, expiresAt: Date.now() + 50 * 60 * 1000 });
+    signedUrlCache.set(key, { url, expiresAt: Date.now() + 50 * 60 * 1000 });
   }
   return url;
+}
+
+export async function hydrateUserStubAvatars(stubs: UserStub[]): Promise<void> {
+  const rawUrls = stubs.map((s) => s.avatar_url).filter(Boolean) as string[];
+  if (rawUrls.length === 0) return;
+  const resolved = await resolveSignedUrlsBatch(rawUrls);
+  for (const s of stubs) {
+    if (s.avatar_url) {
+      s.avatar_url = resolved.get(s.avatar_url) ?? null;
+    }
+  }
 }
 
 export async function uploadImageToStorage(
@@ -224,7 +309,9 @@ export async function fetchUserDirectory(): Promise<UserStub[]> {
     .is("deleted_at", null)
     .order("display_name", { ascending: true });
   if (error) throw new Error(error.message);
-  return (data ?? []).map(mapUserStub);
+  const stubs = (data ?? []).map(mapUserStub);
+  await hydrateUserStubAvatars(stubs);
+  return stubs;
 }
 
 // ============================================================================
@@ -339,6 +426,9 @@ export async function fetchDashboardData(user: UserProfile): Promise<DashboardDa
   }
 
   const recentIdeas: IdeaSummary[] = rawIdeas.slice(0, 6).map(mapIdeaSummary);
+  await hydrateUserStubAvatars(
+    recentIdeas.flatMap((i) => [i.author, ...i.assignees]),
+  );
 
   const activityTimeline = (historyRes.data ?? [])
     .filter((h) => ideaMap.has(h.idea_id))
@@ -467,6 +557,9 @@ export async function fetchIdeas(
   if (error) throw new Error(error.message);
 
   let items = (data ?? []).map(mapIdeaSummary);
+  await hydrateUserStubAvatars(
+    items.flatMap((i) => [i.author, ...i.assignees]),
+  );
 
   if (filters.q?.trim()) {
     const needle = filters.q.trim().toLowerCase();
@@ -561,8 +654,12 @@ export async function fetchIdeaDetail(ideaId: string): Promise<IdeaDetail> {
     (ideaRes.data.attachments as Array<Record<string, unknown>> | null) ?? []
   ).filter((a) => !a.deleted_at);
 
-  const attachments = await Promise.all(
-    rawAtts.map(async (a) => ({
+  const attSigned = await resolveSignedUrlsBatch(
+    rawAtts.map((a) => String(a.storage_key)),
+  );
+  const attachments = rawAtts.map((a) => {
+    const sk = String(a.storage_key);
+    return {
       id: String(a.id),
       attachment_kind: (a.attachment_kind === "resolution"
         ? "resolution"
@@ -570,11 +667,11 @@ export async function fetchIdeaDetail(ideaId: string): Promise<IdeaDetail> {
       file_name: String(a.file_name),
       mime_type: String(a.mime_type),
       file_size: Number(a.file_size),
-      storage_key: String(a.storage_key),
-      url: await getSignedAttachmentUrl(String(a.storage_key)),
+      storage_key: sk,
+      url: attSigned.get(sk) ?? "",
       created_at: String(a.created_at),
-    })),
-  );
+    };
+  });
 
   const status_history = (historyRes.data ?? []).map((h) => ({
     id: h.id,
@@ -584,6 +681,12 @@ export async function fetchIdeaDetail(ideaId: string): Promise<IdeaDetail> {
     created_at: h.created_at,
     actor: mapUserStub(h.actor),
   }));
+
+  await hydrateUserStubAvatars([
+    summary.author,
+    ...summary.assignees,
+    ...status_history.map((h) => h.actor),
+  ]);
 
   return {
     ...summary,
@@ -878,31 +981,46 @@ export async function fetchIdeaMessages(ideaId: string): Promise<ChatMessageView
 
   if (error) throw new Error(error.message);
 
-  return Promise.all(
-    (data ?? []).map(async (m) => {
+  const rows = data ?? [];
+  const allAttKeys: string[] = [];
+  const senders: UserStub[] = [];
+
+  for (const m of rows) {
+    senders.push(mapUserStub(m.sender));
+    if (!m.deleted_at) {
       const atts = (m.attachments as Array<Record<string, unknown>> | null) ?? [];
-      return {
-        id: m.id,
-        idea_id: m.idea_id,
-        sender_id: m.sender_id,
-        content: m.deleted_at ? "" : m.content,
-        created_at: m.created_at,
-        deleted_at: m.deleted_at,
-        sender: mapUserStub(m.sender),
-        attachments: m.deleted_at
-          ? []
-          : await Promise.all(
-              atts.map(async (a) => ({
-                id: String(a.id),
-                file_name: String(a.file_name),
-                mime_type: String(a.mime_type),
-                file_size: Number(a.file_size),
-                url: await getSignedAttachmentUrl(String(a.storage_key)),
-              })),
-            ),
-      };
-    }),
-  );
+      for (const a of atts) {
+        if (a.storage_key) allAttKeys.push(String(a.storage_key));
+      }
+    }
+  }
+
+  const [signedAtts] = await Promise.all([
+    resolveSignedUrlsBatch(allAttKeys),
+    hydrateUserStubAvatars(senders),
+  ]);
+
+  return rows.map((m, idx) => {
+    const atts = (m.attachments as Array<Record<string, unknown>> | null) ?? [];
+    return {
+      id: m.id,
+      idea_id: m.idea_id,
+      sender_id: m.sender_id,
+      content: m.deleted_at ? "" : m.content,
+      created_at: m.created_at,
+      deleted_at: m.deleted_at,
+      sender: senders[idx],
+      attachments: m.deleted_at
+        ? []
+        : atts.map((a) => ({
+            id: String(a.id),
+            file_name: String(a.file_name),
+            mime_type: String(a.mime_type),
+            file_size: Number(a.file_size),
+            url: signedAtts.get(String(a.storage_key)) ?? "",
+          })),
+    };
+  });
 }
 
 export async function sendIdeaMessage(

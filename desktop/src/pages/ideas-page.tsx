@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   LayoutGrid,
@@ -13,9 +13,11 @@ import {
 import { useApp } from "@/context/app-context";
 import {
   fetchCategories,
+  fetchIdeaDetail,
   fetchIdeas,
   fetchUserDirectory,
 } from "@/lib/api";
+import { fetchWithSWR, getCached } from "@/lib/cache";
 import {
   Button,
   Card,
@@ -54,10 +56,20 @@ export function IdeasPage({
   const [sort, setSort] = useState<"latest" | "oldest" | "priority">("latest");
   const [viewMode, setViewMode] = useState<"card" | "list">("card");
 
-  const [categories, setCategories] = useState<CategoryRow[]>([]);
-  const [members, setMembers] = useState<UserStub[]>([]);
-  const [ideas, setIdeas] = useState<IdeaSummary[]>([]);
-  const [loading, setLoading] = useState(true);
+  const allIdeasKey = user ? `ideas:all:${user.id}` : "";
+  const [categories, setCategories] = useState<CategoryRow[]>(
+    () => getCached<CategoryRow[]>("categories") ?? [],
+  );
+  const [members, setMembers] = useState<UserStub[]>(
+    () => getCached<UserStub[]>("directory") ?? [],
+  );
+  const [rawIdeas, setRawIdeas] = useState<IdeaSummary[]>(
+    () => (allIdeasKey ? getCached<IdeaSummary[]>(allIdeasKey) ?? [] : []),
+  );
+  const [unreadIdeas, setUnreadIdeas] = useState<IdeaSummary[] | null>(null);
+  const [loading, setLoading] = useState(
+    () => (allIdeasKey ? !getCached(allIdeasKey) : true),
+  );
 
   useEffect(() => {
     setScope(defaultScope);
@@ -70,7 +82,10 @@ export function IdeasPage({
   }, [searchParams, defaultScope]);
 
   useEffect(() => {
-    void Promise.all([fetchCategories(), fetchUserDirectory()])
+    void Promise.all([
+      fetchWithSWR("categories", () => fetchCategories(), 60_000),
+      fetchWithSWR("directory", () => fetchUserDirectory(), 60_000),
+    ])
       .then(([cats, dir]) => {
         setCategories(cats);
         setMembers(dir);
@@ -78,30 +93,120 @@ export function IdeasPage({
       .catch(() => {});
   }, []);
 
-  const load = useCallback(async () => {
+  const loadBaseIdeas = useCallback(async () => {
     if (!user) return;
-    setLoading(true);
+    const key = `ideas:all:${user.id}`;
+    if (!getCached(key)) setLoading(true);
     try {
-      const list = await fetchIdeas(user, {
-        q,
-        categoryId,
-        status,
-        priority,
-        developerId,
-        unread,
-        scope,
-        sort,
-      });
-      setIdeas(list);
+      const list = await fetchWithSWR(
+        key,
+        () => fetchIdeas(user, { scope: "all" }),
+        15_000,
+      );
+      setRawIdeas(list);
     } finally {
       setLoading(false);
     }
-  }, [user, q, categoryId, status, priority, developerId, unread, scope, sort]);
+  }, [user]);
 
   useEffect(() => {
-    const t = setTimeout(() => void load(), q ? 180 : 0);
-    return () => clearTimeout(t);
-  }, [load, q]);
+    void loadBaseIdeas();
+  }, [loadBaseIdeas]);
+
+  // Only hit network when unread filter is explicitly toggled on
+  useEffect(() => {
+    if (!unread || !user) {
+      setUnreadIdeas(null);
+      return;
+    }
+    let cancelled = false;
+    void fetchIdeas(user, { scope: "all", unread: true })
+      .then((list) => {
+        if (!cancelled) setUnreadIdeas(list);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [unread, user]);
+
+  // Ultra-fast <1ms client-side filtering & sorting (zero network round-trips)
+  const ideas = useMemo(() => {
+    const base = unread && unreadIdeas ? unreadIdeas : rawIdeas;
+    let items = base;
+
+    if (scope === "mine" && user) {
+      items = items.filter((i) => i.author.id === user.id);
+    } else if (scope === "assigned" && user) {
+      items = items.filter((i) => i.assignees.some((a) => a.id === user.id));
+    }
+
+    if (categoryId) {
+      items = items.filter((i) => i.category?.id === categoryId);
+    }
+    if (priority) {
+      items = items.filter((i) => i.priority === priority);
+    }
+    if (status) {
+      const allowed = new Set(
+        status
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
+      );
+      items = items.filter((i) => allowed.has(i.status));
+    }
+    if (developerId) {
+      items = items.filter((i) =>
+        i.assignees.some((a) => a.id === developerId),
+      );
+    }
+    if (q.trim()) {
+      const needle = q.trim().toLowerCase();
+      items = items.filter(
+        (i) =>
+          i.title.toLowerCase().includes(needle) ||
+          i.description_text.toLowerCase().includes(needle) ||
+          i.idea_code.toLowerCase().includes(needle),
+      );
+    }
+
+    const sorted = [...items];
+    if (sort === "oldest") {
+      sorted.sort(
+        (a, b) =>
+          new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+      );
+    } else if (sort === "priority") {
+      sorted.sort((a, b) => {
+        const diff =
+          (IDEA_PRIORITY_META[b.priority]?.weight ?? 0) -
+          (IDEA_PRIORITY_META[a.priority]?.weight ?? 0);
+        if (diff !== 0) return diff;
+        return (
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        );
+      });
+    } else {
+      sorted.sort(
+        (a, b) =>
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+      );
+    }
+    return sorted;
+  }, [
+    rawIdeas,
+    unread,
+    unreadIdeas,
+    scope,
+    user,
+    categoryId,
+    priority,
+    status,
+    developerId,
+    q,
+    sort,
+  ]);
 
   const hasFilter = Boolean(
     q || categoryId || status || priority || developerId || unread,
@@ -335,7 +440,18 @@ export function IdeasPage({
       ) : viewMode === "card" ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {ideas.map((idea) => (
-            <Link key={idea.id} to={`/ideas/${idea.id}`} className="block h-full">
+            <Link
+              key={idea.id}
+              to={`/ideas/${idea.id}`}
+              onMouseEnter={() => {
+                void fetchWithSWR(
+                  `idea:${idea.id}`,
+                  () => fetchIdeaDetail(idea.id),
+                  15_000,
+                ).catch(() => {});
+              }}
+              className="perf-card block h-full"
+            >
               <Card interactive className="flex h-full flex-col justify-between p-5">
                 <div>
                   <div className="flex items-center justify-between gap-2">

@@ -17,6 +17,7 @@ import {
 } from "@/lib/leaderboard";
 import { Card, RoleBadge, Skeleton, UserAvatar } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { fetchWithSWR, getCached, invalidateCache } from "@/lib/cache";
 
 const TIMEFRAME_OPTIONS: Array<{ value: LeaderboardTimeframe; label: string }> = [
   { value: "today", label: "วันนี้" },
@@ -61,16 +62,24 @@ export function LeaderboardSection({
   compact?: boolean;
   refreshKey?: number;
 }) {
-  const [raw, setRaw] = useState<LeaderboardRawData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [raw, setRaw] = useState<LeaderboardRawData | null>(() =>
+    getCached<LeaderboardRawData>("leaderboard"),
+  );
+  const [loading, setLoading] = useState(() => !getCached("leaderboard"));
   const [error, setError] = useState<string | null>(null);
   const [timeframe, setTimeframe] = useState<LeaderboardTimeframe>("all");
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (force = false) => {
+    if (force) invalidateCache("leaderboard");
+    if (!getCached("leaderboard")) setLoading(true);
     setError(null);
     try {
-      setRaw(await fetchLeaderboardRawData());
+      const data = await fetchWithSWR(
+        "leaderboard",
+        fetchLeaderboardRawData,
+        force ? 0 : 20_000,
+      );
+      setRaw(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "โหลดสถิติผลงานไม่สำเร็จ");
     } finally {
@@ -79,7 +88,7 @@ export function LeaderboardSection({
   }, []);
 
   useEffect(() => {
-    void load();
+    void load(refreshKey > 0);
   }, [load, refreshKey]);
 
   const snapshot = useMemo(() => {
@@ -253,9 +262,9 @@ export function LeaderboardSection({
           </div>
 
           {/* 2-Column Split Leaderboard */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             {/* Left: DEV Performance */}
-            <Card className="overflow-hidden p-5">
+            <Card className="min-w-0 overflow-hidden p-5">
               <div className="mb-4 flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
                   <div className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-[#34C759]/12 text-[#16A34A]">
@@ -337,7 +346,7 @@ export function LeaderboardSection({
             </Card>
 
             {/* Right: Admin Report Activity */}
-            <Card className="overflow-hidden p-5">
+            <Card className="min-w-0 overflow-hidden p-5">
               <div className="mb-4 flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
                   <div className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-[#007AFF]/12 text-[#007AFF]">

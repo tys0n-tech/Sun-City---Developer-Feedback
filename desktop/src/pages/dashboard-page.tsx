@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useApp } from "@/context/app-context";
 import { fetchDashboardData, type DashboardData } from "@/lib/api";
+import { fetchWithSWR, getCached, invalidateCache } from "@/lib/cache";
 import {
   Button,
   Card,
@@ -28,27 +29,44 @@ import { LeaderboardSection } from "@/components/leaderboard-section";
 
 export function DashboardPage() {
   const { user } = useApp();
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const cacheKey = user ? `dashboard:${user.id}` : "";
+  const [data, setData] = useState<DashboardData | null>(() =>
+    cacheKey ? getCached<DashboardData>(cacheKey) : null,
+  );
+  const [loading, setLoading] = useState(() =>
+    cacheKey ? !getCached(cacheKey) : true,
+  );
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
-  const load = useCallback(async () => {
-    if (!user) return;
-    setLoading(true);
-    setError(null);
-    setRefreshKey((k) => k + 1);
-    try {
-      setData(await fetchDashboardData(user));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "โหลดข้อมูลไม่สำเร็จ");
-    } finally {
-      setLoading(false);
-    }
-  }, [user]);
+  const load = useCallback(
+    async (force = false) => {
+      if (!user) return;
+      const key = `dashboard:${user.id}`;
+      if (force) {
+        invalidateCache(key);
+        setRefreshKey((k) => k + 1);
+      }
+      if (!getCached(key)) setLoading(true);
+      setError(null);
+      try {
+        const fresh = await fetchWithSWR(
+          key,
+          () => fetchDashboardData(user),
+          force ? 0 : 15_000,
+        );
+        setData(fresh);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "โหลดข้อมูลไม่สำเร็จ");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [user],
+  );
 
   useEffect(() => {
-    void load();
+    void load(false);
   }, [load]);
 
   const statCards = data
@@ -128,7 +146,7 @@ export function DashboardPage() {
         </div>
 
         <div className="flex items-center gap-2.5">
-          <Button variant="secondary" onClick={() => void load()} disabled={loading}>
+          <Button variant="secondary" onClick={() => void load(true)} disabled={loading}>
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
             รีเฟรช
           </Button>

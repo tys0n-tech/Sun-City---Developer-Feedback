@@ -20,6 +20,9 @@ import { cn } from "@/lib/cn";
 import { useApp } from "@/context/app-context";
 import { RoleBadge, UserAvatar } from "@/components/ui";
 import { hideToTray, isTauriRuntime } from "@/lib/tauri";
+import { fetchWithSWR } from "@/lib/cache";
+import { fetchLeaderboardRawData } from "@/lib/leaderboard";
+import { fetchDashboardData, fetchIdeas } from "@/lib/api";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { pathname } = useLocation();
@@ -69,10 +72,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         pathname.startsWith("/ideas") &&
         pathname !== "/ideas/create");
 
+    const handlePrefetch = () => {
+      if (item.href === "/leaderboard") {
+        void fetchWithSWR("leaderboard", fetchLeaderboardRawData, 20_000).catch(() => {});
+      } else if (item.href === "/dashboard") {
+        void fetchWithSWR(`dashboard:${user.id}`, () => fetchDashboardData(user), 15_000).catch(() => {});
+      } else if (item.href === "/ideas" || item.href === "/my-ideas") {
+        void fetchWithSWR(`ideas:all:${user.id}`, () => fetchIdeas(user, { scope: "all" }), 15_000).catch(() => {});
+      }
+    };
+
     return (
       <Link
         key={item.href}
         to={item.href}
+        onMouseEnter={handlePrefetch}
         className={cn(
           "group flex h-[32px] items-center justify-between rounded-[8px] px-2.5 text-[13px] transition-colors duration-100",
           active
@@ -103,8 +117,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-0 flex-1 overflow-hidden bg-[#F8F8FA]">
       {/* Exact Antigravity seamless flat sidebar (slides cleanly to 0px when collapsed) */}
       <aside
+        style={{ transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)" }}
         className={cn(
-          "flex h-full shrink-0 flex-col bg-[#F8F8FA] transition-all duration-200 ease-out overflow-hidden",
+          "flex h-full shrink-0 flex-col bg-[#F8F8FA] transition-[width,opacity] duration-200 overflow-hidden will-change-[width]",
           sidebarCollapsed ? "w-0 opacity-0 pointer-events-none" : "w-[224px] opacity-100",
         )}
       >
@@ -175,12 +190,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Signature Antigravity floating pure-white rounded canvas */}
       <main
         className={cn(
-          "flex min-h-0 min-w-0 flex-1 pb-2 pr-2 bg-[#F8F8FA] transition-all duration-200",
+          "flex min-h-0 min-w-0 flex-1 pb-2 pr-2 bg-[#F8F8FA] transition-[padding] duration-200",
           sidebarCollapsed ? "pl-2" : "pl-0",
         )}
       >
-        <div className="h-full w-full overflow-y-auto rounded-[12px] border border-black/[0.06] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.02)] px-6 py-6 lg:px-8">
-          <div className="mx-auto max-w-[1280px]">{children}</div>
+        <div className="h-full w-full overflow-y-auto overflow-x-hidden rounded-[12px] border border-black/[0.06] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.02)] px-6 py-6 lg:px-8">
+          <div key={pathname} className="animate-page-in mx-auto max-w-[1280px]">
+            {children}
+          </div>
         </div>
       </main>
     </div>

@@ -1,5 +1,5 @@
 import { getSupabase } from "./supabase";
-import { getSignedAttachmentUrl } from "./api";
+import { resolveSignedUrlsBatch } from "./api";
 import type { IdeaStatus, RoleSlug, UserStub } from "./types";
 
 export type LeaderboardTimeframe = "today" | "week" | "month" | "all";
@@ -88,22 +88,22 @@ export async function fetchLeaderboardRawData(): Promise<LeaderboardRawData> {
   if (ideasRes.error) throw new Error(ideasRes.error.message);
   if (historyRes.error) throw new Error(historyRes.error.message);
 
-  const users: UserStub[] = await Promise.all(
-    (usersRes.data ?? []).map(async (u) => {
-      let avatarUrl = (u.avatar_url as string | null) ?? null;
-      if (avatarUrl && !avatarUrl.startsWith("http")) {
-        avatarUrl = await getSignedAttachmentUrl(avatarUrl);
-      }
-      return {
-        id: String(u.id),
-        username: String(u.username ?? "unknown"),
-        display_name: String(u.display_name ?? "สมาชิก"),
-        avatar_url: avatarUrl,
-        role: mapRoleSlug(u.roles),
-        deleted_at: (u.deleted_at as string | null) ?? null,
-      };
-    }),
+  const rawUsers = usersRes.data ?? [];
+  const signedAvatars = await resolveSignedUrlsBatch(
+    rawUsers.map((u) => (u.avatar_url as string | null) ?? null),
   );
+
+  const users: UserStub[] = rawUsers.map((u) => {
+    const rawAvatar = (u.avatar_url as string | null) ?? null;
+    return {
+      id: String(u.id),
+      username: String(u.username ?? "unknown"),
+      display_name: String(u.display_name ?? "สมาชิก"),
+      avatar_url: rawAvatar ? (signedAvatars.get(rawAvatar) ?? null) : null,
+      role: mapRoleSlug(u.roles),
+      deleted_at: (u.deleted_at as string | null) ?? null,
+    };
+  });
 
   const ideas = (ideasRes.data ?? []).map((row) => {
     const rawAssignments =
