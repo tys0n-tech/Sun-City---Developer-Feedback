@@ -41,11 +41,11 @@ export function LoginPage() {
     <div className="flex min-h-screen flex-col items-center justify-center bg-[#F5F5F7] px-4 py-10">
       <div className="w-full max-w-[420px]">
         <div className="mb-7 flex flex-col items-center text-center">
-          <div className="mb-4 h-20 w-20 overflow-hidden rounded-[22px] border border-[#E5E5EA] bg-black shadow-[0_10px_28px_rgba(0,0,0,0.14)]">
+          <div className="mb-4 h-24 w-24">
             <img
-              src="/logo.jpg"
+              src="/logo.png"
               alt={APP_BRAND_NAME}
-              className="h-full w-full object-cover"
+              className="h-full w-full object-contain drop-shadow-[0_8px_18px_rgba(0,0,0,0.18)]"
             />
           </div>
           <h1 className="text-[24px] font-semibold tracking-[-0.025em] text-[#1D1D1F]">

@@ -37,10 +37,10 @@ export function Titlebar() {
         className="flex items-center gap-2.5 min-w-0"
       >
         <img
-          src="/logo.jpg"
+          src="/logo.png"
           alt="Sun City"
           data-tauri-drag-region
-          className="h-5 w-5 rounded-[6px] border border-[#E5E5EA] object-cover"
+          className="h-5 w-5 object-contain"
         />
         <span
           data-tauri-drag-region

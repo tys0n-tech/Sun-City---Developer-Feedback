@@ -90,11 +90,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex flex-1 min-h-0 overflow-hidden bg-[#F5F5F7]">
       <aside className="flex h-full w-[260px] shrink-0 flex-col border-r border-[#E5E5EA] apple-glass">
         <div className="flex items-center gap-3 px-5 py-5">
-          <div className="h-10 w-10 shrink-0 overflow-hidden rounded-[12px] border border-[#E5E5EA] bg-black shadow-sm">
+          <div className="h-10 w-10 shrink-0">
             <img
-              src="/logo.jpg"
+              src="/logo.png"
               alt="Sun City RP"
-              className="h-full w-full object-cover"
+              className="h-full w-full object-contain drop-shadow-sm"
             />
           </div>
           <div className="min-w-0">

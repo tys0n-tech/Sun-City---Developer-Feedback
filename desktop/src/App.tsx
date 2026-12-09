@@ -26,9 +26,9 @@ function AppRoutes() {
       <div className="flex h-screen items-center justify-center bg-[#F5F5F7]">
         <div className="flex flex-col items-center gap-3">
           <img
-            src="/logo.jpg"
+            src="/logo.png"
             alt="Sun City"
-            className="h-14 w-14 rounded-2xl border border-[#E5E5EA] object-cover shadow-md"
+            className="h-16 w-16 object-contain drop-shadow-md"
           />
           <Skeleton className="h-3 w-32" />
         </div>

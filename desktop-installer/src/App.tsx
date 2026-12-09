@@ -377,9 +377,9 @@ export function App() {
         <aside className="flex w-[236px] shrink-0 flex-col">
           <div className="mt-[14px] mb-[28px] flex justify-center pr-[6px]">
             <img
-              src="/logo.jpg"
+              src="/logo.png"
               alt="Sun City RP"
-              className="h-[80px] w-[80px] rounded-[18px] border border-black/10 bg-black object-cover shadow-[0_6px_16px_rgba(0,0,0,0.14)]"
+              className="h-[88px] w-[88px] object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.18)]"
             />
           </div>
 
