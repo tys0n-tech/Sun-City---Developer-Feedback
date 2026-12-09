@@ -50,7 +50,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDEyNzNCMjEwNTE4RDg0QkIKUldTN2hJMVJFTEp6RXE2bTY1UDh2V29zblVyeVVDMkNXQ2t6Uy9DVy9hWjdFSlBVZmxCbXpwWmsK",
       "endpoints": [
-        "https://github.com/tys0n-tech/Sun-City---Developer-Feedback/releases/latest/download/latest.json"
+        "https://github.com/tys0n-tech/Sun-City-Developer-Feedback/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"

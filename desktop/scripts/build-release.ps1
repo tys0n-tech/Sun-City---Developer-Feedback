@@ -2,7 +2,7 @@
 # Usage: .\scripts\build-release.ps1 -Notes "ปรับปรุงความเร็วและเพิ่มฟีเจอร์ใหม่"
 param(
   [string]$Notes = "อัปเดตเวอร์ชันใหม่และปรับปรุงประสิทธิภาพ",
-  [string]$Repo = "tys0n-tech/Sun-City---Developer-Feedback"
+  [string]$Repo = "tys0n-tech/Sun-City-Developer-Feedback"
 )
 
 $ErrorActionPreference = 'Stop'
