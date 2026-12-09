@@ -8,6 +8,7 @@ use tauri::{AppHandle, Emitter};
 use std::os::windows::process::CommandExt;
 
 const APP_PAYLOAD: &[u8] = include_bytes!("../payload/SunCity-Developer-Feedback.exe");
+const WEBVIEW2_DLL: &[u8] = include_bytes!("../payload/WebView2Loader.dll");
 const CREATE_NO_WINDOW: u32 = 0x08000000;
 
 #[derive(Serialize, Clone)]
@@ -101,6 +102,10 @@ async fn install_suncity(
     let exe_path = dir.join("SunCity-Developer-Feedback.exe");
     fs::write(&exe_path, APP_PAYLOAD)
         .map_err(|e| format!("เขียนไฟล์ไม่สำเร็จ (กรุณาปิดโปรแกรม Sun City ที่เปิดอยู่ก่อน): {e}"))?;
+
+    let dll_path = dir.join("WebView2Loader.dll");
+    fs::write(&dll_path, WEBVIEW2_DLL)
+        .map_err(|e| format!("เขียนไฟล์ WebView2Loader.dll ไม่สำเร็จ: {e}"))?;
 
     let exe_str = exe_path.to_string_lossy().to_string();
 
