@@ -18,7 +18,9 @@
         "height": 560,
         "resizable": false,
         "center": true,
-        "decorations": false
+        "decorations": false,
+        "shadow": true,
+        "backgroundColor": "#ECECEE"
       }
     ],
     "security": {

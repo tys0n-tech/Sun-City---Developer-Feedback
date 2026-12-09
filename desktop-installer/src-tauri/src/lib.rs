@@ -2,10 +2,36 @@ use serde::Serialize;
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
+
+#[cfg(target_os = "windows")]
+#[link(name = "dwmapi")]
+extern "system" {
+    fn DwmSetWindowAttribute(
+        hwnd: *mut core::ffi::c_void,
+        dw_attribute: u32,
+        pv_attribute: *const core::ffi::c_void,
+        cb_attribute: u32,
+    ) -> i32;
+}
+
+#[cfg(target_os = "windows")]
+fn apply_macos_window_frame(window: &tauri::WebviewWindow) {
+    if let Ok(hwnd) = window.hwnd() {
+        let h = hwnd.0;
+        unsafe {
+            // DWMWA_WINDOW_CORNER_PREFERENCE (33) = DWMWCP_ROUND (2)
+            let corner: u32 = 2;
+            DwmSetWindowAttribute(h, 33, (&corner as *const u32).cast(), 4);
+            // DWMWA_BORDER_COLOR (34) = DWMWA_COLOR_NONE (0xFFFFFFFE) — removes white outer border
+            let no_border: u32 = 0xFFFFFFFE;
+            DwmSetWindowAttribute(h, 34, (&no_border as *const u32).cast(), 4);
+        }
+    }
+}
 
 const APP_PAYLOAD: &[u8] = include_bytes!("../payload/SunCity-Developer-Feedback.exe");
 const CREATE_NO_WINDOW: u32 = 0x08000000;
@@ -231,6 +257,13 @@ fn close_installer(app: AppHandle) {
 
 pub fn run() {
     tauri::Builder::default()
+        .setup(|app| {
+            #[cfg(target_os = "windows")]
+            if let Some(win) = app.get_webview_window("main") {
+                apply_macos_window_frame(&win);
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             get_install_status,
             install_suncity,

@@ -334,7 +334,7 @@ export function App() {
   const win = getCurrentWindow();
 
   return (
-    <div className="flex h-[560px] w-[800px] flex-col overflow-hidden bg-[#ECECEE] text-[#1D1D1F]">
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#ECECEE] text-[#1D1D1F]">
       {/* Exact WacOSSetup 40px Titlebar with hover traffic-light glyphs */}
       <header
         data-tauri-drag-region
