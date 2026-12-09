@@ -42,7 +42,10 @@
       },
       "nsis": {
         "displayLanguageSelector": false,
-        "languages": ["English", "Thai"]
+        "languages": ["English", "Thai"],
+        "installerIcon": "icons/icon.ico",
+        "sidebarImage": "icons/nsis-sidebar.bmp",
+        "headerImage": "icons/nsis-header.bmp"
       }
     }
   },
