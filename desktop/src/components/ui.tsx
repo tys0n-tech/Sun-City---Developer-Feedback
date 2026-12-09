@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { CheckCircle2, Info, Loader2, X, XCircle } from "lucide-react";
+import { createPortal } from "react-dom";
+import { CheckCircle2, ChevronLeft, ChevronRight, Info, Loader2, X, XCircle } from "lucide-react";
 import { getSignedAttachmentUrl } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import {
@@ -268,9 +269,9 @@ export function Modal({
   title: string;
   children: React.ReactNode;
 }) {
-  if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+  if (!open || typeof document === "undefined") return null;
+  return createPortal(
+    <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
       <div
         className="fixed inset-0 bg-black/35 backdrop-blur-[4px]"
         onClick={onClose}
@@ -288,7 +289,8 @@ export function Modal({
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -301,27 +303,85 @@ export function ImageLightbox({
   index: number | null;
   onClose: () => void;
 }) {
-  if (index === null || !images[index]) return null;
-  const img = images[index];
-  return (
+  const [activeIdx, setActiveIdx] = useState<number>(index ?? 0);
+
+  useEffect(() => {
+    if (index !== null) setActiveIdx(index);
+  }, [index]);
+
+  useEffect(() => {
+    if (index === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      else if (e.key === "ArrowLeft" && images.length > 1) {
+        setActiveIdx((i) => (i - 1 + images.length) % images.length);
+      } else if (e.key === "ArrowRight" && images.length > 1) {
+        setActiveIdx((i) => (i + 1) % images.length);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [index, images.length, onClose]);
+
+  if (index === null || typeof document === "undefined") return null;
+  const img = images[activeIdx] ?? images[index];
+  if (!img) return null;
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/85 p-6 backdrop-blur-sm"
+      className="fixed inset-0 z-[150] flex items-center justify-center bg-black/85 p-6 backdrop-blur-sm"
       onClick={onClose}
     >
       <button
         type="button"
         onClick={onClose}
-        className="absolute right-5 top-5 rounded-full bg-white/15 p-2 text-white hover:bg-white/25 cursor-pointer"
+        title="ปิด (Esc)"
+        className="fixed right-5 top-5 z-10 rounded-full bg-white/15 p-2 text-white transition-colors hover:bg-white/25 cursor-pointer"
       >
         <X className="h-5 w-5" />
       </button>
-      <img
-        src={img.url}
-        alt={img.fileName}
+
+      {images.length > 1 && (
+        <>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setActiveIdx((i) => (i - 1 + images.length) % images.length);
+            }}
+            className="fixed left-5 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white/15 p-2.5 text-white transition-colors hover:bg-white/25 cursor-pointer"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setActiveIdx((i) => (i + 1) % images.length);
+            }}
+            className="fixed right-5 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white/15 p-2.5 text-white transition-colors hover:bg-white/25 cursor-pointer"
+          >
+            <ChevronRight className="h-5 w-5" />
+          </button>
+        </>
+      )}
+
+      <div
+        className="flex max-h-[90vh] max-w-[92vw] flex-col items-center gap-2.5"
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[88vh] max-w-[92vw] rounded-[14px] object-contain shadow-2xl"
-      />
-    </div>
+      >
+        <img
+          src={img.url}
+          alt={img.fileName}
+          className="max-h-[84vh] max-w-[92vw] h-auto w-auto rounded-[12px] object-contain shadow-2xl"
+        />
+        <div className="rounded-full bg-black/55 px-3 py-1 text-[11px] font-medium text-white/90">
+          {img.fileName}
+          {images.length > 1 ? ` · ${activeIdx + 1} / ${images.length}` : ""}
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
 
