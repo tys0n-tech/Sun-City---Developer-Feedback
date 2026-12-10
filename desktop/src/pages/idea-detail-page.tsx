@@ -77,6 +77,10 @@ export function IdeaDetailPage() {
   const [messages, setMessages] = useState<ChatMessageView[]>([]);
   const [loading, setLoading] = useState(!cachedIdea);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+  const [customLightbox, setCustomLightbox] = useState<{
+    images: Array<{ url: string; fileName: string }>;
+    index: number;
+  } | null>(null);
 
   // Admin Re-check state
   const [recheckNote, setRecheckNote] = useState("");
@@ -171,6 +175,32 @@ export function IdeaDetailPage() {
     () => (idea?.attachments ?? []).map((a) => ({ url: a.url, fileName: a.file_name })),
     [idea?.attachments],
   );
+
+  const historyAttachmentsMap = useMemo(() => {
+    const map = new Map<string, ChatMessageView["attachments"]>();
+    if (!idea?.status_history?.length || !messages.length) return map;
+    const recheckMsgs = messages.filter(
+      (m) =>
+        m.attachments.length > 0 &&
+        (m.content.startsWith("[ส่งกลับแก้ไขเพิ่มเติม]") ||
+          m.content.startsWith("[รีเช็คผ่าน · ปิดรีพอร์ต]")),
+    );
+    for (const h of idea.status_history) {
+      const hTime = new Date(h.created_at).getTime();
+      const matched = recheckMsgs.filter(
+        (m) =>
+          m.sender_id === h.actor.id &&
+          Math.abs(new Date(m.created_at).getTime() - hTime) < 60_000,
+      );
+      if (matched.length > 0) {
+        map.set(
+          h.id,
+          matched.flatMap((m) => m.attachments),
+        );
+      }
+    }
+    return map;
+  }, [idea?.status_history, messages]);
 
   if (loading || !idea || !user) {
     return (
@@ -740,25 +770,55 @@ export function IdeaDetailPage() {
               ประวัติการเปลี่ยนสถานะ
             </h3>
             <div className="space-y-2.5">
-              {idea.status_history.map((h) => (
-                <div
-                  key={h.id}
-                  className="rounded-xl border border-[#F2F2F7] bg-[#F5F5F7]/50 px-3.5 py-2.5 text-xs"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-[#1D1D1F]">
-                      {formatAuthorName(h.actor)} →{" "}
-                      <span className="text-[#007AFF]">
-                        {IDEA_STATUS_META[h.to_status]?.thaiLabel}
+              {idea.status_history.map((h) => {
+                const hImages = historyAttachmentsMap.get(h.id) ?? [];
+                return (
+                  <div
+                    key={h.id}
+                    className="rounded-xl border border-[#F2F2F7] bg-[#F5F5F7]/50 px-3.5 py-2.5 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#1D1D1F]">
+                        {formatAuthorName(h.actor)} →{" "}
+                        <span className="text-[#007AFF]">
+                          {IDEA_STATUS_META[h.to_status]?.thaiLabel}
+                        </span>
                       </span>
-                    </span>
-                    <span className="text-[11px] text-[#86868B]">
-                      {formatRelativeTimeTh(h.created_at)}
-                    </span>
+                      <span className="text-[11px] text-[#86868B]">
+                        {formatRelativeTimeTh(h.created_at)}
+                      </span>
+                    </div>
+                    {h.note && <p className="mt-1 text-[#6E6E73]">{h.note}</p>}
+                    {hImages.length > 0 && (
+                      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                        {hImages.map((img, i) => (
+                          <button
+                            key={img.id}
+                            type="button"
+                            onClick={() =>
+                              setCustomLightbox({
+                                images: hImages.map((x) => ({
+                                  url: x.url,
+                                  fileName: x.file_name,
+                                })),
+                                index: i,
+                              })
+                            }
+                            className="group relative overflow-hidden rounded-[10px] border border-black/[0.08] bg-white cursor-pointer"
+                          >
+                            <img
+                              src={img.url}
+                              alt={img.file_name}
+                              loading="lazy"
+                              className="h-24 w-full object-cover transition-transform duration-150 group-hover:scale-[1.03]"
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                  {h.note && <p className="mt-1 text-[#6E6E73]">{h.note}</p>}
-                </div>
-              ))}
+                );
+              })}
             </div>
           </Card>
         </div>
@@ -882,9 +942,12 @@ export function IdeaDetailPage() {
       </div>
 
       <ImageLightbox
-        images={lightboxImages}
-        index={lightboxIdx}
-        onClose={() => setLightboxIdx(null)}
+        images={customLightbox ? customLightbox.images : lightboxImages}
+        index={customLightbox ? customLightbox.index : lightboxIdx}
+        onClose={() => {
+          setCustomLightbox(null);
+          setLightboxIdx(null);
+        }}
       />
     </div>
   );
