@@ -80,6 +80,7 @@ export function IdeaDetailPage() {
 
   // Admin Re-check state
   const [recheckNote, setRecheckNote] = useState("");
+  const [recheckUploads, setRecheckUploads] = useState<DesktopUploadedFile[]>([]);
   const [recheckLoading, setRecheckLoading] = useState<"close" | "reopen" | null>(null);
 
   // Dev Triage state
@@ -191,15 +192,27 @@ export function IdeaDetailPage() {
   const resolutionAttachments = idea.attachments.filter((a) => a.attachment_kind === "resolution");
 
   const handleCloseReport = async () => {
+    if (recheckUploads.some((u) => u.status === "uploading")) {
+      pushToast({ variant: "info", title: "กรุณารออัปโหลดรูปภาพให้เสร็จก่อน" });
+      return;
+    }
+    const uploadedFiles = recheckUploads
+      .filter((u) => u.status === "completed" && u.uploaded)
+      .map((u) => u.uploaded!);
     setRecheckLoading("close");
     try {
-      await updateIdeaStatus(
-        user,
-        idea,
-        "completed",
-        recheckNote.trim() || "ผู้แจ้งรีเช็คผ่านและกดปิดรีพอร์ต",
-      );
+      const noteText = recheckNote.trim() || "ผู้แจ้งรีเช็คผ่านและกดปิดรีพอร์ต";
+      await updateIdeaStatus(user, idea, "completed", noteText);
+      if (uploadedFiles.length > 0) {
+        await sendIdeaMessage(
+          user,
+          idea,
+          `[รีเช็คผ่าน · ปิดรีพอร์ต] ${recheckNote.trim() || "แนบรูปภาพยืนยันการตรวจสอบ"}`,
+          uploadedFiles,
+        );
+      }
       setRecheckNote("");
+      setRecheckUploads([]);
       pushToast({ variant: "success", title: "ปิดรีพอร์ตเรียบร้อยแล้ว" });
       await loadAll();
     } catch (err) {
@@ -214,17 +227,37 @@ export function IdeaDetailPage() {
   };
 
   const handleReopenToDev = async () => {
-    if (recheckNote.trim().length < 3) {
+    if (recheckUploads.some((u) => u.status === "uploading")) {
+      pushToast({ variant: "info", title: "กรุณารออัปโหลดรูปภาพให้เสร็จก่อน" });
+      return;
+    }
+    const uploadedFiles = recheckUploads
+      .filter((u) => u.status === "completed" && u.uploaded)
+      .map((u) => u.uploaded!);
+    if (recheckNote.trim().length < 3 && uploadedFiles.length === 0) {
       pushToast({
         variant: "error",
-        title: "กรุณาระบุสิ่งที่ยังต้องแก้ไข (อย่างน้อย 3 ตัวอักษร)",
+        title: "กรุณาระบุสิ่งที่ยังต้องแก้ไข (อย่างน้อย 3 ตัวอักษร) หรือแนบรูปภาพประกอบ",
       });
       return;
     }
     setRecheckLoading("reopen");
     try {
-      await updateIdeaStatus(user, idea, "in_progress", recheckNote.trim());
+      const noteText =
+        recheckNote.trim().length >= 3
+          ? recheckNote.trim()
+          : "ส่งกลับแก้ไขเพิ่มเติม (แนบรูปภาพประกอบ)";
+      await updateIdeaStatus(user, idea, "in_progress", noteText);
+      if (uploadedFiles.length > 0) {
+        await sendIdeaMessage(
+          user,
+          idea,
+          `[ส่งกลับแก้ไขเพิ่มเติม] ${recheckNote.trim() || "แนบรูปภาพประกอบจุดที่ต้องแก้ไข"}`,
+          uploadedFiles,
+        );
+      }
       setRecheckNote("");
+      setRecheckUploads([]);
       pushToast({ variant: "info", title: "ส่งกลับให้ทีม Dev แก้ไขเพิ่มเติมแล้ว" });
       await loadAll();
     } catch (err) {
@@ -399,6 +432,19 @@ export function IdeaDetailPage() {
                   placeholder="หมายเหตุหลังรีเช็ค (จำเป็นหากส่งกลับแก้ใหม่)"
                   className="apple-input h-10 w-full bg-white px-3.5 text-sm"
                 />
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-medium text-[#6E6E73]">
+                    แนบรูปภาพประกอบให้ทีม Dev (ลากวาง / คลิกเลือก / Ctrl+V)
+                  </p>
+                  <ImageDropzone
+                    userId={user.id}
+                    folder="messages"
+                    maxFiles={6}
+                    compact
+                    items={recheckUploads}
+                    onChange={setRecheckUploads}
+                  />
+                </div>
                 <div className="flex flex-wrap gap-2">
                   <Button
                     size="sm"
